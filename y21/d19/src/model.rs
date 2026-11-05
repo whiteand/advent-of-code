@@ -1,6 +1,9 @@
 use std::collections::{BTreeMap, HashMap};
 
-use advent_utils::{glam::IVec3, math::imat3::IMat3};
+use advent_utils::{
+    glam::IVec3,
+    math::{Rat, get_basis::get_basis_vec3, imat3::IMat3, solve_system},
+};
 use itertools::Itertools;
 
 #[derive(Copy, Clone, PartialEq, Eq, Hash)]
@@ -126,24 +129,22 @@ impl MatchingDistances {
 
         let mut aliases = Vec::new();
 
-        while !possible_aliases_map.is_empty() {
-            let most_sure_alias = possible_aliases_map
-                .keys()
-                .copied()
-                .flat_map(|left| {
-                    possible_aliases_map
-                        .get(&left)
-                        .unwrap()
-                        .iter()
-                        .max_by_key(|e| e.1)
-                        .map(|(right, n)| Alias {
-                            indexes: [left, *right],
-                            count: *n,
-                        })
-                })
-                .max_by_key(|x| x.count)
-                .unwrap();
-
+        while let Some(most_sure_alias) = possible_aliases_map
+            .keys()
+            .copied()
+            .flat_map(|left| {
+                possible_aliases_map
+                    .get(&left)
+                    .unwrap()
+                    .iter()
+                    .max_by_key(|e| e.1)
+                    .map(|(right, n)| Alias {
+                        indexes: [left, *right],
+                        count: *n,
+                    })
+            })
+            .max_by_key(|x| x.count)
+        {
             aliases.push(most_sure_alias);
 
             possible_aliases_map.remove(&most_sure_alias.indexes[0]);
@@ -215,6 +216,7 @@ impl ScannerDistances {
     }
 }
 
+#[derive(Debug)]
 pub struct Orientation {
     origin: IVec3,
     rotation: IMat3,
@@ -239,8 +241,56 @@ impl Orientation {
             rotation: IMat3::identity(),
         }
     }
+
+    pub fn infer(real: [IVec3; 4], view: [IVec3; 4]) -> Option<Self> {
+        let all_rotations = [
+            IMat3::from_axis(IVec3::X, IVec3::Y, IVec3::Z),
+            IMat3::from_axis(IVec3::X, IVec3::Y, IVec3::NEG_Z),
+            IMat3::from_axis(IVec3::X, IVec3::NEG_Y, IVec3::Z),
+            IMat3::from_axis(IVec3::X, IVec3::NEG_Y, IVec3::NEG_Z),
+            IMat3::from_axis(IVec3::NEG_X, IVec3::Y, IVec3::Z),
+            IMat3::from_axis(IVec3::NEG_X, IVec3::Y, IVec3::NEG_Z),
+            IMat3::from_axis(IVec3::NEG_X, IVec3::NEG_Y, IVec3::Z),
+            IMat3::from_axis(IVec3::NEG_X, IVec3::NEG_Y, IVec3::NEG_Z),
+        ];
+
+        let (diff, rotation) = all_rotations
+            .iter()
+            .copied()
+            .flat_map(|r| {
+                let projected = real.map(|v| r.mul_vec3(v));
+                let uniqs = projected
+                    .iter()
+                    .zip_eq(view)
+                    .map(|(a, b)| a - b)
+                    .unique()
+                    .collect_vec();
+                (uniqs.len() == 1).then_some((uniqs[0], r))
+            })
+            .next()?;
+
+        let orientation = all_rotations
+            .iter()
+            .flat_map(|r| {
+                let rotated_origin = r.mul_vec3(diff);
+                let possible_orientation = Orientation {
+                    origin: rotated_origin,
+                    rotation,
+                };
+
+                let projected = real.map(|v| possible_orientation.real_to_view(v));
+                if projected == view {
+                    return Some(possible_orientation);
+                }
+                None
+            })
+            .next()?;
+
+        Some(orientation)
+    }
 }
 
+#[derive(Debug)]
 pub struct ScannerPositions {
     entries: Vec<(ScannerId, Orientation)>,
 }
@@ -271,6 +321,44 @@ impl ScannerPositions {
             .iter()
             .find(|x| x.0 == scanner_id)
             .map(|r| &r.1)
+    }
+
+    pub fn infer(&mut self, aliases: &Aliases, measurements: [&[IVec3]; 2], real_index: usize) {
+        let non_real_index = 1 - real_index;
+        let real_scanner_id = aliases.scanner_ids[real_index];
+        let non_real_scanner_id = aliases.scanner_ids[non_real_index];
+        let real_measurements = measurements[real_index];
+        let non_real_measurements = measurements[non_real_index];
+        let real_orientation = self.get_position(real_scanner_id).unwrap();
+
+        let real = aliases
+            .aliases
+            .iter()
+            .map(|a| real_orientation.view_to_real(real_measurements[a.indexes[real_index]]))
+            .collect_vec();
+        let views = aliases
+            .aliases
+            .iter()
+            .map(|a| non_real_measurements[a.indexes[non_real_index]])
+            .collect_vec();
+        for basis in get_basis_vec3(&real) {
+            let real_sub: [IVec3; 4] = [
+                real[basis.origin],
+                real[basis.points[0]],
+                real[basis.points[1]],
+                real[basis.points[2]],
+            ];
+            let view_sub: [IVec3; 4] = [
+                views[basis.origin],
+                views[basis.points[0]],
+                views[basis.points[1]],
+                views[basis.points[2]],
+            ];
+            if let Some(orientation) = Orientation::infer(real_sub, view_sub) {
+                self.set_position(non_real_scanner_id, orientation);
+                return;
+            }
+        }
     }
 }
 

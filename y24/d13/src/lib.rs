@@ -1,6 +1,6 @@
 use advent_utils::{
     glam::U64Vec2,
-    math,
+    math::{self, Rat},
     parse::{nums, ParseNumsIter},
 };
 use itertools::Itertools;
@@ -57,8 +57,8 @@ impl Machine {
         let U64Vec2 { x: tx, y: ty } = self.prize;
 
         math::solve_system(
-            [[ax.into(), bx.into()], [ay.into(), by.into()]],
-            [tx.into(), ty.into()],
+            [[Rat::from(ax), bx.into()], [ay.into(), by.into()]],
+            [Rat::from(tx), ty.into()],
         )
         .and_then(|res| {
             res.into_iter()
@@ -79,6 +79,7 @@ mod tests {
     use super::{solve_part_1, solve_part_2};
     const EXAMPLE: &str = include_str!("../example.txt");
     const ACTUAL: &str = include_str!("../input.txt");
+
     #[test]
     fn test_part1() {
         let _guard = tracing::subscriber::set_default(

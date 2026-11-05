@@ -25,40 +25,45 @@ pub fn part1(mut file_content: &str) -> usize {
         })
         .collect_vec();
 
-    let aliases = connections.iter().map(|c| c.get_aliases()).collect_vec();
+    let mut aliases = connections.iter().map(|c| c.get_aliases()).collect_vec();
 
     let mut scanner_positions = ScannerPositions::new();
 
     scanner_positions.set_position(scanners[0].id, Orientation::identity());
 
-    while !aliases.is_empty() {
-        for alias in &aliases {
-            let scanners = alias
-                .scanner_ids
-                .map(|id| scanners.iter().find(|x| x.id == id).unwrap());
-            if let Some(left_pos) = scanner_positions.get_position(alias.scanner_ids[0]) {
-                todo!();
-                // scanner_positions.infer_position(
-                //     alias,
-                //     0,
-                //     1,
-                //     left_pos,
-                //     left_pos,
-                //     &scanners[0].measurements,
-                //     &alias.aliases,
-                //     &scanners[1].measurements,
-                // );
-            }
-        }
-        let alias = aliases.iter().flat_map(|a| {
-            a.scanner_ids
-                .iter()
-                .copied()
-                .flat_map(|i| scanner_positions.get_position(i))
-        });
+    for a in &aliases {
+        println!("{:?} -> {:?}", a.scanner_ids[0], a.scanner_ids[1]);
     }
 
-    println!("{:?}", aliases);
+    while let Some((alias_ind, real_ind)) = aliases
+        .iter()
+        .enumerate()
+        .flat_map(|(i, a)| {
+            let has_position = a
+                .scanner_ids
+                .map(|s| scanner_positions.get_position(s).is_some());
+            if has_position[0] == has_position[1] {
+                return None;
+            }
+            Some((i, if has_position[0] { 0usize } else { 1 }))
+        })
+        .next()
+    {
+        let measurements = aliases[alias_ind].scanner_ids.map(|id| {
+            scanners
+                .iter()
+                .find(|s| s.id == id)
+                .unwrap()
+                .measurements
+                .as_slice()
+        });
+
+        scanner_positions.infer(&aliases[alias_ind], measurements, real_ind);
+
+        aliases.swap_remove(alias_ind);
+    }
+
+    println!("{:?}", scanner_positions);
 
     file_content.len()
 }

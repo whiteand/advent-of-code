@@ -1,4 +1,5 @@
 pub mod area;
+pub mod get_basis;
 pub mod imat2;
 pub mod imat3;
 mod per_non_diagonal;

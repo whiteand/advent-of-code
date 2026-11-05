@@ -1,3 +1,5 @@
+use std::ops::{MulAssign, Sub, SubAssign};
+
 use crate::math::Rat;
 
 use thiserror::Error;
@@ -10,13 +12,36 @@ pub enum SolveError {
     CannotSolveFor(usize),
 }
 
-pub struct Equations<'t> {
-    pub lefts: &'t mut [&'t mut [Rat]],
-    pub rights: &'t mut [Rat],
+pub struct Equations<'t, V> {
+    pub lefts: &'t mut [&'t mut [V]],
+    pub rights: &'t mut [V],
 }
 
-impl Equations<'_> {
-    fn multiply_row(&mut self, row_index: usize, k: &Rat) {
+pub trait IsZero {
+    fn is_zero(&self) -> bool;
+}
+
+impl IsZero for Rat {
+    fn is_zero(&self) -> bool {
+        Rat::is_zero(self)
+    }
+}
+
+pub trait Reversable {
+    fn reverse(&self) -> Self;
+}
+
+impl Reversable for Rat {
+    fn reverse(&self) -> Self {
+        Rat::reverse(self)
+    }
+}
+
+impl<V> Equations<'_, V>
+where
+    V: MulAssign + Copy + Sub<Output = V> + SubAssign + IsZero + Reversable,
+{
+    fn multiply_row(&mut self, row_index: usize, k: &V) {
         let vars = self.lefts[0].len();
         for j in 0..vars {
             self.lefts[row_index][j] *= *k;
@@ -95,11 +120,14 @@ impl Equations<'_> {
     }
 }
 
-pub fn solve_system<const VARS: usize, const EQS: usize>(
-    mut lefts: [[Rat; VARS]; EQS],
-    mut rights: [Rat; EQS],
-) -> Option<[Rat; EQS]> {
-    let mut lefts: [&mut [Rat]; EQS] = lefts.each_mut().map(|row| row.as_mut());
+pub fn solve_system<V, const VARS: usize, const EQS: usize>(
+    mut lefts: [[V; VARS]; EQS],
+    mut rights: [V; EQS],
+) -> Option<[V; EQS]>
+where
+    V: MulAssign + Copy + Sub<Output = V> + SubAssign + IsZero + Reversable,
+{
+    let mut lefts: [&mut [V]; EQS] = lefts.each_mut().map(|row| row.as_mut());
     let rights_mut = rights.as_mut();
     Equations {
         lefts: &mut lefts,
