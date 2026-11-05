@@ -1,7 +1,7 @@
 pub mod area;
 pub mod get_basis;
-pub mod imat2;
-pub mod imat3;
+pub mod int_mat2;
+pub mod int_mat3;
 mod per_non_diagonal;
 mod rat;
 mod rat_vec2;

@@ -1,13 +1,16 @@
-use std::collections::{BTreeMap, HashMap};
+use std::{
+    collections::{BTreeMap, HashMap, HashSet},
+    mem::ManuallyDrop,
+};
 
 use advent_utils::{
-    glam::IVec3,
-    math::{Rat, get_basis::get_basis_vec3, imat3::IMat3, solve_system},
+    glam::I64Vec3,
+    math::{get_basis::get_basis_vec3, int_mat3::IntMat3},
 };
 use itertools::Itertools;
 
 #[derive(Copy, Clone, PartialEq, Eq, Hash)]
-pub struct ScannerId(i32);
+pub struct ScannerId(pub usize);
 
 impl std::fmt::Debug for ScannerId {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -15,22 +18,122 @@ impl std::fmt::Debug for ScannerId {
     }
 }
 
-pub struct ScannerMeasurements {
+pub struct Scanner {
     pub id: ScannerId,
-    pub measurements: Vec<IVec3>,
+    pub views: Vec<I64Vec3>,
 }
 
-impl ScannerMeasurements {
-    pub fn new(id: i32, measurements: Vec<IVec3>) -> Self {
+#[derive(Debug)]
+pub struct State {
+    scanners: Vec<Scanner>,
+    real_points: HashSet<I64Vec3>,
+    real_points_array: Vec<I64Vec3>,
+    scanner_orientations: Vec<Option<Orientation>>,
+}
+
+impl State {
+    pub fn scanner_ids(&self) -> impl Iterator<Item = ScannerId> + '_ {
+        self.scanners.iter().map(|x| x.id)
+    }
+    pub fn real_points(&self) -> &HashSet<I64Vec3> {
+        &self.real_points
+    }
+
+    pub fn add_real_points(&mut self, points: impl IntoIterator<Item = I64Vec3>) {
+        for p in points {
+            if self.real_points.insert(p) {
+                self.real_points_array.push(p);
+            }
+        }
+    }
+
+    pub fn get_reals_for_views(&self, views: [I64Vec3; 4]) -> impl Iterator<Item = [I64Vec3; 4]> {
+        let reals = self.real_points_array.as_slice();
+
+        let n = reals.len();
+
+        let distances = [
+            views[0].distance_squared(views[1]),
+            views[0].distance_squared(views[2]),
+            views[0].distance_squared(views[3]),
+            views[1].distance_squared(views[2]),
+            views[1].distance_squared(views[3]),
+            views[2].distance_squared(views[3]),
+        ];
+
+        (0..n).into_iter().flat_map(move |ai| {
+            let a = reals[ai];
+            (0..n)
+                .filter(move |bi| *bi != ai && reals[*bi].distance_squared(a) == distances[0])
+                .map(move |i| ((ai, a), (i, reals[i])))
+                .flat_map(move |((ai, a), (bi, b))| {
+                    (0..n)
+                        .filter(move |ci| {
+                            *ci != ai
+                                && *ci != bi
+                                && reals[*ci].distance_squared(a) == distances[1]
+                                && reals[*ci].distance_squared(b) == distances[3]
+                        })
+                        .map(move |i| ((ai, a), (bi, b), (i, reals[i])))
+                        .flat_map(move |((ai, a), (bi, b), (ci, c))| {
+                            (0..n)
+                                .filter(move |di| {
+                                    *di != ai
+                                        && *di != bi
+                                        && *di != ci
+                                        && reals[*di].distance_squared(a) == distances[2]
+                                        && reals[*di].distance_squared(b) == distances[4]
+                                        && reals[*di].distance_squared(c) == distances[5]
+                                })
+                                .map(move |di| [a, b, c, reals[di]])
+                        })
+                })
+        })
+    }
+
+    pub fn get_orientation(&self, scanner_id: ScannerId) -> Option<Orientation> {
+        self.scanner_orientations
+            .get(scanner_id.0)
+            .copied()
+            .flatten()
+    }
+
+    pub fn get_views(&self, scanner_id: ScannerId) -> &[I64Vec3] {
+        &self.scanners[scanner_id.0].views
+    }
+
+    pub fn set_orientation(&mut self, scanner_id: ScannerId, orientation: Orientation) {
+        assert!(self.scanner_orientations[scanner_id.0].is_none());
+        self.scanner_orientations[scanner_id.0] = Some(orientation);
+    }
+}
+
+impl FromIterator<Scanner> for State {
+    fn from_iter<T: IntoIterator<Item = Scanner>>(iter: T) -> Self {
+        let scanners: Vec<_> = iter.into_iter().collect();
+
+        assert!(scanners.iter().enumerate().all(|(ind, s)| s.id.0 == ind));
+
+        Self {
+            scanner_orientations: (0..scanners.len()).map(|_| None).collect(),
+            scanners,
+            real_points_array: Default::default(),
+            real_points: Default::default(),
+        }
+    }
+}
+
+impl Scanner {
+    pub fn new(id: usize, views: Vec<I64Vec3>) -> Self {
         Self {
             id: ScannerId(id),
-            measurements,
+            views,
         }
     }
 
     pub fn distances(&self) -> ScannerDistances {
         let mut distances_squared: Vec<_> = self
-            .measurements
+            .views
             .iter()
             .copied()
             .enumerate()
@@ -47,10 +150,10 @@ impl ScannerMeasurements {
     }
 }
 
-impl std::fmt::Debug for ScannerMeasurements {
+impl std::fmt::Debug for Scanner {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "[{}]:", self.id.0)?;
-        for m in &self.measurements {
+        for m in &self.views {
             write!(f, " <{},{},{}>", m.x, m.y, m.z)?;
         }
         Ok(())
@@ -59,7 +162,7 @@ impl std::fmt::Debug for ScannerMeasurements {
 
 pub struct ScannerDistances {
     pub id: ScannerId,
-    distances_squared: Vec<(usize, usize, i32)>,
+    distances_squared: Vec<(usize, usize, i64)>,
 }
 
 #[derive(Clone, Debug)]
@@ -216,42 +319,92 @@ impl ScannerDistances {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub struct Orientation {
-    origin: IVec3,
-    rotation: IMat3,
+    pub origin: I64Vec3,
+    pub rotation: IntMat3<i64>,
 }
 
 impl Orientation {
-    pub fn new(origin: IVec3, rotation: IMat3) -> Self {
+    pub fn new(origin: I64Vec3, rotation: IntMat3<i64>) -> Self {
         Self { origin, rotation }
     }
 
-    fn real_to_view(&self, real: IVec3) -> IVec3 {
+    pub fn real_to_view(&self, real: I64Vec3) -> I64Vec3 {
         self.rotation.mul_vec3(real - self.origin)
     }
 
-    fn view_to_real(&self, view: IVec3) -> IVec3 {
+    pub fn view_to_real(&self, view: I64Vec3) -> I64Vec3 {
         self.rotation.inverse().unwrap().mul_vec3(view) + self.origin
     }
 
     pub fn identity() -> Self {
         Self {
-            origin: IVec3::ZERO,
-            rotation: IMat3::identity(),
+            origin: I64Vec3::ZERO,
+            rotation: IntMat3::<i64>::identity(),
         }
     }
 
-    pub fn infer(real: [IVec3; 4], view: [IVec3; 4]) -> Option<Self> {
+    pub fn infer(real: [I64Vec3; 4], view: [I64Vec3; 4]) -> Option<Self> {
+        for [(ai, a), (bi, b)] in real.iter().copied().enumerate().array_combinations::<2>() {
+            let ab_sq = a.distance_squared(b);
+            let c = view[ai];
+            let d = view[bi];
+            let cd_sq = c.distance_squared(d);
+            if cd_sq != ab_sq {
+                return None;
+            }
+        }
+
         let all_rotations = [
-            IMat3::from_axis(IVec3::X, IVec3::Y, IVec3::Z),
-            IMat3::from_axis(IVec3::X, IVec3::Y, IVec3::NEG_Z),
-            IMat3::from_axis(IVec3::X, IVec3::NEG_Y, IVec3::Z),
-            IMat3::from_axis(IVec3::X, IVec3::NEG_Y, IVec3::NEG_Z),
-            IMat3::from_axis(IVec3::NEG_X, IVec3::Y, IVec3::Z),
-            IMat3::from_axis(IVec3::NEG_X, IVec3::Y, IVec3::NEG_Z),
-            IMat3::from_axis(IVec3::NEG_X, IVec3::NEG_Y, IVec3::Z),
-            IMat3::from_axis(IVec3::NEG_X, IVec3::NEG_Y, IVec3::NEG_Z),
+            IntMat3::<i64>::from_axis(I64Vec3::X, I64Vec3::Y, I64Vec3::Z),
+            IntMat3::<i64>::from_axis(I64Vec3::X, I64Vec3::Y, I64Vec3::NEG_Z),
+            IntMat3::<i64>::from_axis(I64Vec3::X, I64Vec3::NEG_Y, I64Vec3::Z),
+            IntMat3::<i64>::from_axis(I64Vec3::X, I64Vec3::NEG_Y, I64Vec3::NEG_Z),
+            IntMat3::<i64>::from_axis(I64Vec3::X, I64Vec3::Z, I64Vec3::Y),
+            IntMat3::<i64>::from_axis(I64Vec3::X, I64Vec3::Z, I64Vec3::NEG_Y),
+            IntMat3::<i64>::from_axis(I64Vec3::X, I64Vec3::NEG_Z, I64Vec3::Y),
+            IntMat3::<i64>::from_axis(I64Vec3::X, I64Vec3::NEG_Z, I64Vec3::NEG_Y),
+            IntMat3::<i64>::from_axis(I64Vec3::NEG_X, I64Vec3::Y, I64Vec3::Z),
+            IntMat3::<i64>::from_axis(I64Vec3::NEG_X, I64Vec3::Y, I64Vec3::NEG_Z),
+            IntMat3::<i64>::from_axis(I64Vec3::NEG_X, I64Vec3::NEG_Y, I64Vec3::Z),
+            IntMat3::<i64>::from_axis(I64Vec3::NEG_X, I64Vec3::NEG_Y, I64Vec3::NEG_Z),
+            IntMat3::<i64>::from_axis(I64Vec3::NEG_X, I64Vec3::Z, I64Vec3::Y),
+            IntMat3::<i64>::from_axis(I64Vec3::NEG_X, I64Vec3::Z, I64Vec3::NEG_Y),
+            IntMat3::<i64>::from_axis(I64Vec3::NEG_X, I64Vec3::NEG_Z, I64Vec3::Y),
+            IntMat3::<i64>::from_axis(I64Vec3::NEG_X, I64Vec3::NEG_Z, I64Vec3::NEG_Y),
+            IntMat3::<i64>::from_axis(I64Vec3::Y, I64Vec3::X, I64Vec3::Z),
+            IntMat3::<i64>::from_axis(I64Vec3::Y, I64Vec3::X, I64Vec3::NEG_Z),
+            IntMat3::<i64>::from_axis(I64Vec3::Y, I64Vec3::NEG_X, I64Vec3::Z),
+            IntMat3::<i64>::from_axis(I64Vec3::Y, I64Vec3::NEG_X, I64Vec3::NEG_Z),
+            IntMat3::<i64>::from_axis(I64Vec3::Y, I64Vec3::Z, I64Vec3::X),
+            IntMat3::<i64>::from_axis(I64Vec3::Y, I64Vec3::Z, I64Vec3::NEG_X),
+            IntMat3::<i64>::from_axis(I64Vec3::Y, I64Vec3::NEG_Z, I64Vec3::X),
+            IntMat3::<i64>::from_axis(I64Vec3::Y, I64Vec3::NEG_Z, I64Vec3::NEG_X),
+            IntMat3::<i64>::from_axis(I64Vec3::NEG_Y, I64Vec3::X, I64Vec3::Z),
+            IntMat3::<i64>::from_axis(I64Vec3::NEG_Y, I64Vec3::X, I64Vec3::NEG_Z),
+            IntMat3::<i64>::from_axis(I64Vec3::NEG_Y, I64Vec3::NEG_X, I64Vec3::Z),
+            IntMat3::<i64>::from_axis(I64Vec3::NEG_Y, I64Vec3::NEG_X, I64Vec3::NEG_Z),
+            IntMat3::<i64>::from_axis(I64Vec3::NEG_Y, I64Vec3::Z, I64Vec3::X),
+            IntMat3::<i64>::from_axis(I64Vec3::NEG_Y, I64Vec3::Z, I64Vec3::NEG_X),
+            IntMat3::<i64>::from_axis(I64Vec3::NEG_Y, I64Vec3::NEG_Z, I64Vec3::X),
+            IntMat3::<i64>::from_axis(I64Vec3::NEG_Y, I64Vec3::NEG_Z, I64Vec3::NEG_X),
+            IntMat3::<i64>::from_axis(I64Vec3::Z, I64Vec3::X, I64Vec3::Y),
+            IntMat3::<i64>::from_axis(I64Vec3::Z, I64Vec3::X, I64Vec3::NEG_Y),
+            IntMat3::<i64>::from_axis(I64Vec3::Z, I64Vec3::NEG_X, I64Vec3::Y),
+            IntMat3::<i64>::from_axis(I64Vec3::Z, I64Vec3::NEG_X, I64Vec3::NEG_Y),
+            IntMat3::<i64>::from_axis(I64Vec3::Z, I64Vec3::Y, I64Vec3::X),
+            IntMat3::<i64>::from_axis(I64Vec3::Z, I64Vec3::Y, I64Vec3::NEG_X),
+            IntMat3::<i64>::from_axis(I64Vec3::Z, I64Vec3::NEG_Y, I64Vec3::X),
+            IntMat3::<i64>::from_axis(I64Vec3::Z, I64Vec3::NEG_Y, I64Vec3::NEG_X),
+            IntMat3::<i64>::from_axis(I64Vec3::NEG_Z, I64Vec3::X, I64Vec3::Y),
+            IntMat3::<i64>::from_axis(I64Vec3::NEG_Z, I64Vec3::X, I64Vec3::NEG_Y),
+            IntMat3::<i64>::from_axis(I64Vec3::NEG_Z, I64Vec3::NEG_X, I64Vec3::Y),
+            IntMat3::<i64>::from_axis(I64Vec3::NEG_Z, I64Vec3::NEG_X, I64Vec3::NEG_Y),
+            IntMat3::<i64>::from_axis(I64Vec3::NEG_Z, I64Vec3::Y, I64Vec3::X),
+            IntMat3::<i64>::from_axis(I64Vec3::NEG_Z, I64Vec3::Y, I64Vec3::NEG_X),
+            IntMat3::<i64>::from_axis(I64Vec3::NEG_Z, I64Vec3::NEG_Y, I64Vec3::X),
+            IntMat3::<i64>::from_axis(I64Vec3::NEG_Z, I64Vec3::NEG_Y, I64Vec3::NEG_X),
         ];
 
         let (diff, rotation) = all_rotations
@@ -323,7 +476,7 @@ impl ScannerPositions {
             .map(|r| &r.1)
     }
 
-    pub fn infer(&mut self, aliases: &Aliases, measurements: [&[IVec3]; 2], real_index: usize) {
+    pub fn infer(&mut self, aliases: &Aliases, measurements: [&[I64Vec3]; 2], real_index: usize) {
         let non_real_index = 1 - real_index;
         let real_scanner_id = aliases.scanner_ids[real_index];
         let non_real_scanner_id = aliases.scanner_ids[non_real_index];
@@ -342,17 +495,17 @@ impl ScannerPositions {
             .map(|a| non_real_measurements[a.indexes[non_real_index]])
             .collect_vec();
         for basis in get_basis_vec3(&real) {
-            let real_sub: [IVec3; 4] = [
-                real[basis.origin],
-                real[basis.points[0]],
-                real[basis.points[1]],
-                real[basis.points[2]],
+            let real_sub: [I64Vec3; 4] = [
+                real[basis.indexes[0]],
+                real[basis.indexes[1]],
+                real[basis.indexes[2]],
+                real[basis.indexes[3]],
             ];
-            let view_sub: [IVec3; 4] = [
-                views[basis.origin],
-                views[basis.points[0]],
-                views[basis.points[1]],
-                views[basis.points[2]],
+            let view_sub: [I64Vec3; 4] = [
+                views[basis.indexes[0]],
+                views[basis.indexes[1]],
+                views[basis.indexes[2]],
+                views[basis.indexes[3]],
             ];
             if let Some(orientation) = Orientation::infer(real_sub, view_sub) {
                 self.set_position(non_real_scanner_id, orientation);
@@ -364,48 +517,81 @@ impl ScannerPositions {
 
 #[cfg(test)]
 mod tests {
-
-    use advent_utils::{glam::IVec3, math::imat3::IMat3};
+    use advent_utils::{glam::I64Vec3, math::int_mat3::IntMat3};
 
     use crate::model::Orientation;
 
     #[test]
+    fn test_all_rotations() {
+        let options = [["X", "NEG_X"], ["Y", "NEG_Y"], ["Z", "NEG_Z"]];
+        let mut res: Vec<String> = Vec::default();
+        for ai in 0..3 {
+            let a_options = options[ai];
+            for aii in 0..2 {
+                let a = a_options[aii];
+                for bi in 0..3 {
+                    if bi == ai {
+                        continue;
+                    }
+                    let b_options = options[bi];
+                    for bii in 0..2 {
+                        let b = b_options[bii];
+                        for ci in 0..3 {
+                            if ci == bi || ci == ai {
+                                continue;
+                            }
+                            let c_options = options[ci];
+                            for cii in 0..2 {
+                                let c = c_options[cii];
+                                res.push(format!("IntMat3::<i64>::from_axis(I64Vec3::{a}, I64Vec3::{b}, I64Vec3::{c})"))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for s in res {
+            println!("{s},");
+        }
+    }
+
+    #[test]
     fn test_orientation() {
         let orig = [
-            IVec3::new(-618, -824, -621),
-            IVec3::new(-537, -823, -458),
-            IVec3::new(-447, -329, 318),
-            IVec3::new(404, -588, -901),
-            IVec3::new(544, -627, -890),
-            IVec3::new(528, -643, 409),
-            IVec3::new(-661, -816, -575),
-            IVec3::new(390, -675, -793),
-            IVec3::new(423, -701, 434),
-            IVec3::new(-345, -311, 381),
-            IVec3::new(459, -707, 401),
-            IVec3::new(-485, -357, 347),
+            I64Vec3::new(-618, -824, -621),
+            I64Vec3::new(-537, -823, -458),
+            I64Vec3::new(-447, -329, 318),
+            I64Vec3::new(404, -588, -901),
+            I64Vec3::new(544, -627, -890),
+            I64Vec3::new(528, -643, 409),
+            I64Vec3::new(-661, -816, -575),
+            I64Vec3::new(390, -675, -793),
+            I64Vec3::new(423, -701, 434),
+            I64Vec3::new(-345, -311, 381),
+            I64Vec3::new(459, -707, 401),
+            I64Vec3::new(-485, -357, 347),
         ];
 
         let scanner2_orientation = Orientation::new(
-            IVec3::new(68, -1246, -43),
-            IMat3::from_axis(IVec3::NEG_X, IVec3::Y, IVec3::NEG_Z),
+            I64Vec3::new(68, -1246, -43),
+            IntMat3::<i64>::from_axis(I64Vec3::NEG_X, I64Vec3::Y, I64Vec3::NEG_Z),
         );
 
         let transformed = orig.map(|v| scanner2_orientation.real_to_view(v));
 
         let expected = [
-            IVec3::new(686, 422, 578),
-            IVec3::new(605, 423, 415),
-            IVec3::new(515, 917, -361),
-            IVec3::new(-336, 658, 858),
-            IVec3::new(-476, 619, 847),
-            IVec3::new(-460, 603, -452),
-            IVec3::new(729, 430, 532),
-            IVec3::new(-322, 571, 750),
-            IVec3::new(-355, 545, -477),
-            IVec3::new(413, 935, -424),
-            IVec3::new(-391, 539, -444),
-            IVec3::new(553, 889, -390),
+            I64Vec3::new(686, 422, 578),
+            I64Vec3::new(605, 423, 415),
+            I64Vec3::new(515, 917, -361),
+            I64Vec3::new(-336, 658, 858),
+            I64Vec3::new(-476, 619, 847),
+            I64Vec3::new(-460, 603, -452),
+            I64Vec3::new(729, 430, 532),
+            I64Vec3::new(-322, 571, 750),
+            I64Vec3::new(-355, 545, -477),
+            I64Vec3::new(413, 935, -424),
+            I64Vec3::new(-391, 539, -444),
+            I64Vec3::new(553, 889, -390),
         ];
 
         assert_eq!(transformed, expected,);
