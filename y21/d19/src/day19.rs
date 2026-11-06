@@ -34,7 +34,7 @@ fn process(mut file_content: &str) -> State {
         let views = state.get_views(scanner_id);
         let mut orientation = None;
 
-        'basis: for basis in get_basis_vec3(&views) {
+        'basis: for basis in get_basis_vec3(views) {
             let indexes = basis.indexes;
             let view_basis = indexes.map(|i| views[i]);
             for real_basis in state.get_reals_for_views(view_basis) {
@@ -61,7 +61,7 @@ fn process(mut file_content: &str) -> State {
         if let Some(orientation) = orientation {
             state.add_real_points(
                 views
-                    .into_iter()
+                    .iter()
                     .map(|v| orientation.view_to_real(*v))
                     .collect::<Vec<_>>(),
             );
@@ -73,53 +73,58 @@ fn process(mut file_content: &str) -> State {
     state
 }
 
+fn solve(file_content: &str) -> (usize, usize) {
+    let state = process(file_content);
+
+    (
+        state.real_points().len(),
+        state
+            .scanner_ids()
+            .array_combinations::<2>()
+            .map(|[ai, bi]| {
+                let ao = state.get_orientation(ai).unwrap();
+                let bo = state.get_orientation(bi).unwrap();
+                ao.origin.manhattan_distance(bo.origin) as usize
+            })
+            .max()
+            .unwrap_or_default(),
+    )
+}
+
 #[tracing::instrument(skip(file_content))]
 pub fn part1(file_content: &str) -> usize {
-    process(file_content).real_points().len()
+    solve(file_content).0
 }
 
 #[tracing::instrument(skip(file_content))]
 pub fn part2(file_content: &str) -> usize {
-    let state = process(file_content);
-
-    state
-        .scanner_ids()
-        .array_combinations::<2>()
-        .map(|[ai, bi]| {
-            let ao = state.get_orientation(ai).unwrap();
-            let bo = state.get_orientation(bi).unwrap();
-            ao.origin.manhattan_distance(bo.origin) as usize
-        })
-        .max()
-        .unwrap_or_default()
+    solve(file_content).1
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{part1, part2};
     use rstest::rstest;
     const EXAMPLE: &str = include_str!("../example.txt");
     const ACTUAL: &str = include_str!("../input.txt");
     #[rstest]
-    #[case::example(EXAMPLE, "79")]
-    // #[case::actual(ACTUAL, "350")] // too long
-    fn test_part1(#[case] input: &str, #[case] expected: &str) {
+    #[case::example(EXAMPLE, 79, 3621)]
+    #[case::actual(ACTUAL, 350, 10895)]
+    fn test_both_parts(
+        #[case] input: &str,
+        #[case] expected_part1: usize,
+        #[case] expected_part2: usize,
+    ) {
+        use crate::day19::solve;
+
         let _guard = tracing::subscriber::set_default(
             tracing_subscriber::FmtSubscriber::builder()
                 .without_time()
                 .finish(),
         );
-        assert_eq!(format!("{}", part1(input)), expected);
-    }
-    #[rstest]
-    #[case::example(EXAMPLE, "3621")]
-    // #[case::actual(ACTUAL, "10895")] // too long
-    fn test_part2(#[case] input: &str, #[case] expected: &str) {
-        let _guard = tracing::subscriber::set_default(
-            tracing_subscriber::FmtSubscriber::builder()
-                .without_time()
-                .finish(),
-        );
-        assert_eq!(format!("{}", part2(input)), expected);
+
+        let (a, b) = solve(input);
+
+        assert_eq!(a, expected_part1);
+        assert_eq!(b, expected_part2);
     }
 }

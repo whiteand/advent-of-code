@@ -1,4 +1,4 @@
-use glam::{I64Vec3, IVec3};
+use glam::I64Vec3;
 use itertools::Itertools;
 
 use crate::math::int_mat3::IntMat3;

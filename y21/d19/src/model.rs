@@ -1,12 +1,6 @@
-use std::{
-    collections::{BTreeMap, HashMap, HashSet},
-    mem::ManuallyDrop,
-};
+use rustc_hash::{FxHashMap, FxHashSet};
 
-use advent_utils::{
-    glam::I64Vec3,
-    math::{get_basis::get_basis_vec3, int_mat3::IntMat3},
-};
+use advent_utils::{glam::I64Vec3, math::int_mat3::IntMat3};
 use itertools::Itertools;
 
 #[derive(Copy, Clone, PartialEq, Eq, Hash)]
@@ -26,8 +20,9 @@ pub struct Scanner {
 #[derive(Debug)]
 pub struct State {
     scanners: Vec<Scanner>,
-    real_points: HashSet<I64Vec3>,
+    real_points: FxHashSet<I64Vec3>,
     real_points_array: Vec<I64Vec3>,
+    real_point_indexes_by_distance: FxHashMap<i64, Vec<[usize; 2]>>,
     scanner_orientations: Vec<Option<Orientation>>,
 }
 
@@ -35,13 +30,21 @@ impl State {
     pub fn scanner_ids(&self) -> impl Iterator<Item = ScannerId> + '_ {
         self.scanners.iter().map(|x| x.id)
     }
-    pub fn real_points(&self) -> &HashSet<I64Vec3> {
+    pub fn real_points(&self) -> &FxHashSet<I64Vec3> {
         &self.real_points
     }
 
     pub fn add_real_points(&mut self, points: impl IntoIterator<Item = I64Vec3>) {
         for p in points {
             if self.real_points.insert(p) {
+                let j = self.real_points_array.len();
+                for (i, pp) in self.real_points_array.iter().enumerate() {
+                    let d = p.distance_squared(*pp);
+                    self.real_point_indexes_by_distance
+                        .entry(d)
+                        .or_default()
+                        .push([i, j]);
+                }
                 self.real_points_array.push(p);
             }
         }
@@ -49,46 +52,67 @@ impl State {
 
     pub fn get_reals_for_views(&self, views: [I64Vec3; 4]) -> impl Iterator<Item = [I64Vec3; 4]> {
         let reals = self.real_points_array.as_slice();
+        let indexes_by_length = &self.real_point_indexes_by_distance;
 
-        let n = reals.len();
+        let dab = views[0].distance_squared(views[1]);
+        let dac = views[0].distance_squared(views[2]);
+        let dad = views[0].distance_squared(views[3]);
+        let dbc = views[1].distance_squared(views[2]);
+        let dbd = views[1].distance_squared(views[3]);
+        let dcd = views[2].distance_squared(views[3]);
 
-        let distances = [
-            views[0].distance_squared(views[1]),
-            views[0].distance_squared(views[2]),
-            views[0].distance_squared(views[3]),
-            views[1].distance_squared(views[2]),
-            views[1].distance_squared(views[3]),
-            views[2].distance_squared(views[3]),
-        ];
+        indexes_by_length
+            .get(&dab)
+            .into_iter()
+            .flat_map(move |x| x.iter())
+            .copied()
+            .flat_map(move |[ai, bi]| [[ai, bi], [bi, ai]])
+            .flat_map(move |[ai, bi]| {
+                let b = reals[bi];
+                indexes_by_length
+                    .get(&dac)
+                    .into_iter()
+                    .flat_map(move |x| x.iter())
+                    .copied()
+                    .flat_map(move |p| {
+                        if p[0] == ai {
+                            Some(p[1])
+                        } else if p[1] == ai {
+                            Some(p[0])
+                        } else {
+                            None
+                        }
+                    })
+                    .filter(move |&ci| {
+                        let c = reals[ci];
+                        c.distance_squared(b) == dbc
+                    })
+                    .map(move |ci| [ai, bi, ci])
+            })
+            .flat_map(move |[ai, bi, ci]| {
+                let b = reals[bi];
+                let c = reals[ci];
 
-        (0..n).into_iter().flat_map(move |ai| {
-            let a = reals[ai];
-            (0..n)
-                .filter(move |bi| *bi != ai && reals[*bi].distance_squared(a) == distances[0])
-                .map(move |i| ((ai, a), (i, reals[i])))
-                .flat_map(move |((ai, a), (bi, b))| {
-                    (0..n)
-                        .filter(move |ci| {
-                            *ci != ai
-                                && *ci != bi
-                                && reals[*ci].distance_squared(a) == distances[1]
-                                && reals[*ci].distance_squared(b) == distances[3]
-                        })
-                        .map(move |i| ((ai, a), (bi, b), (i, reals[i])))
-                        .flat_map(move |((ai, a), (bi, b), (ci, c))| {
-                            (0..n)
-                                .filter(move |di| {
-                                    *di != ai
-                                        && *di != bi
-                                        && *di != ci
-                                        && reals[*di].distance_squared(a) == distances[2]
-                                        && reals[*di].distance_squared(b) == distances[4]
-                                        && reals[*di].distance_squared(c) == distances[5]
-                                })
-                                .map(move |di| [a, b, c, reals[di]])
-                        })
-                })
-        })
+                indexes_by_length
+                    .get(&dad)
+                    .into_iter()
+                    .flat_map(move |x| x.iter())
+                    .copied()
+                    .flat_map(move |p| {
+                        if p[0] == ai {
+                            Some(p[1])
+                        } else if p[1] == ai {
+                            Some(p[0])
+                        } else {
+                            None
+                        }
+                    })
+                    .filter(move |&di| {
+                        let d = reals[di];
+                        d.distance_squared(b) == dbd && d.distance_squared(c) == dcd
+                    })
+                    .map(move |di| [ai, bi, ci, di].map(|i| reals[i]))
+            })
     }
 
     pub fn get_orientation(&self, scanner_id: ScannerId) -> Option<Orientation> {
@@ -119,6 +143,7 @@ impl FromIterator<Scanner> for State {
             scanners,
             real_points_array: Default::default(),
             real_points: Default::default(),
+            real_point_indexes_by_distance: Default::default(),
         }
     }
 }
@@ -130,24 +155,6 @@ impl Scanner {
             views,
         }
     }
-
-    pub fn distances(&self) -> ScannerDistances {
-        let mut distances_squared: Vec<_> = self
-            .views
-            .iter()
-            .copied()
-            .enumerate()
-            .array_combinations::<2>()
-            .map(|[(i, a), (j, b)]| (i, j, a.distance_squared(b)))
-            .collect();
-
-        distances_squared.sort_by_key(|x| x.2);
-
-        ScannerDistances {
-            id: self.id,
-            distances_squared: distances_squared,
-        }
-    }
 }
 
 impl std::fmt::Debug for Scanner {
@@ -157,165 +164,6 @@ impl std::fmt::Debug for Scanner {
             write!(f, " <{},{},{}>", m.x, m.y, m.z)?;
         }
         Ok(())
-    }
-}
-
-pub struct ScannerDistances {
-    pub id: ScannerId,
-    distances_squared: Vec<(usize, usize, i64)>,
-}
-
-#[derive(Clone, Debug)]
-pub struct MatchingDistances {
-    pub scanner_ids: [ScannerId; 2],
-    pub matches: [Vec<[usize; 2]>; 2],
-}
-
-#[derive(Copy, Clone)]
-pub struct Alias {
-    pub indexes: [usize; 2],
-    pub count: usize,
-}
-
-impl std::fmt::Debug for Alias {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "{}->{}(n=${})",
-            self.indexes[0], self.indexes[1], self.count
-        )
-    }
-}
-pub struct Aliases {
-    pub scanner_ids: [ScannerId; 2],
-    pub aliases: Vec<Alias>,
-}
-
-impl std::fmt::Debug for Aliases {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "[{:?}->{:?}] {:?}",
-            self.scanner_ids[0], self.scanner_ids[1], self.aliases
-        )
-    }
-}
-
-impl MatchingDistances {
-    pub fn matches(&self) -> impl Iterator<Item = [[usize; 2]; 2]> + '_ {
-        self.matches[0]
-            .iter()
-            .copied()
-            .zip(self.matches[1].iter().copied())
-            .map(|(a, b)| [a, b])
-    }
-
-    pub fn get_aliases(&self) -> Aliases {
-        let mut possible_aliases_map = HashMap::<usize, BTreeMap<usize, usize>>::new();
-        for [a, b] in
-            self.matches()
-                .flat_map(|[[left_start, left_end], [right_start, right_end]]| {
-                    [
-                        [left_start, right_end],
-                        [left_start, right_start],
-                        [left_end, right_end],
-                        [left_end, right_start],
-                    ]
-                })
-        {
-            *possible_aliases_map
-                .entry(a)
-                .or_default()
-                .entry(b)
-                .or_default() += 1;
-        }
-
-        let mut aliases = Vec::new();
-
-        while let Some(most_sure_alias) = possible_aliases_map
-            .keys()
-            .copied()
-            .flat_map(|left| {
-                possible_aliases_map
-                    .get(&left)
-                    .unwrap()
-                    .iter()
-                    .max_by_key(|e| e.1)
-                    .map(|(right, n)| Alias {
-                        indexes: [left, *right],
-                        count: *n,
-                    })
-            })
-            .max_by_key(|x| x.count)
-        {
-            aliases.push(most_sure_alias);
-
-            possible_aliases_map.remove(&most_sure_alias.indexes[0]);
-
-            let mut entries_to_remove = Vec::new();
-
-            for x in possible_aliases_map.iter_mut() {
-                x.1.remove(&most_sure_alias.indexes[1]);
-                if x.1.is_empty() {
-                    entries_to_remove.push(*x.0);
-                }
-            }
-            for e in entries_to_remove.into_iter() {
-                possible_aliases_map.remove(&e);
-            }
-        }
-
-        Aliases {
-            aliases,
-            scanner_ids: self.scanner_ids,
-        }
-    }
-}
-
-impl ScannerDistances {
-    pub fn get_same_distances(&self, another: &Self) -> MatchingDistances {
-        let mut left_it = self.distances_squared.iter().copied();
-        let mut right_it = another.distances_squared.iter().copied();
-        let mut matching_distances = MatchingDistances {
-            matches: [Vec::new(), Vec::new()],
-            scanner_ids: [self.id, another.id],
-        };
-
-        let Some(mut last_left) = left_it.next() else {
-            return matching_distances;
-        };
-        let Some(mut last_right) = right_it.next() else {
-            return matching_distances;
-        };
-
-        loop {
-            if last_left.2 == last_right.2 {
-                matching_distances.matches[0].push([last_left.0, last_left.1]);
-                matching_distances.matches[1].push([last_right.0, last_right.1]);
-
-                let Some(new_last_left) = left_it.next() else {
-                    return matching_distances;
-                };
-                last_left = new_last_left;
-                let Some(new_last_right) = right_it.next() else {
-                    return matching_distances;
-                };
-                last_right = new_last_right;
-                continue;
-            }
-            if last_left.2 > last_right.2 {
-                let Some(new_last_right) = right_it.next() else {
-                    return matching_distances;
-                };
-                last_right = new_last_right;
-                continue;
-            } else {
-                let Some(new_last_left) = left_it.next() else {
-                    return matching_distances;
-                };
-                last_left.2 = new_last_left.2;
-            }
-        }
     }
 }
 
@@ -443,117 +291,11 @@ impl Orientation {
     }
 }
 
-#[derive(Debug)]
-pub struct ScannerPositions {
-    entries: Vec<(ScannerId, Orientation)>,
-}
-
-impl ScannerPositions {
-    pub fn new() -> Self {
-        Self {
-            entries: Vec::new(),
-        }
-    }
-    pub fn set_position(&mut self, scanner_id: ScannerId, orientation: Orientation) {
-        if let Some(x) = self.get_position_mut(scanner_id) {
-            *x = orientation;
-        } else {
-            self.entries.push((scanner_id, orientation));
-        }
-    }
-
-    pub fn get_position_mut(&mut self, scanner_id: ScannerId) -> Option<&mut Orientation> {
-        self.entries
-            .iter_mut()
-            .find(|x| x.0 == scanner_id)
-            .map(|r| &mut r.1)
-    }
-
-    pub fn get_position(&self, scanner_id: ScannerId) -> Option<&Orientation> {
-        self.entries
-            .iter()
-            .find(|x| x.0 == scanner_id)
-            .map(|r| &r.1)
-    }
-
-    pub fn infer(&mut self, aliases: &Aliases, measurements: [&[I64Vec3]; 2], real_index: usize) {
-        let non_real_index = 1 - real_index;
-        let real_scanner_id = aliases.scanner_ids[real_index];
-        let non_real_scanner_id = aliases.scanner_ids[non_real_index];
-        let real_measurements = measurements[real_index];
-        let non_real_measurements = measurements[non_real_index];
-        let real_orientation = self.get_position(real_scanner_id).unwrap();
-
-        let real = aliases
-            .aliases
-            .iter()
-            .map(|a| real_orientation.view_to_real(real_measurements[a.indexes[real_index]]))
-            .collect_vec();
-        let views = aliases
-            .aliases
-            .iter()
-            .map(|a| non_real_measurements[a.indexes[non_real_index]])
-            .collect_vec();
-        for basis in get_basis_vec3(&real) {
-            let real_sub: [I64Vec3; 4] = [
-                real[basis.indexes[0]],
-                real[basis.indexes[1]],
-                real[basis.indexes[2]],
-                real[basis.indexes[3]],
-            ];
-            let view_sub: [I64Vec3; 4] = [
-                views[basis.indexes[0]],
-                views[basis.indexes[1]],
-                views[basis.indexes[2]],
-                views[basis.indexes[3]],
-            ];
-            if let Some(orientation) = Orientation::infer(real_sub, view_sub) {
-                self.set_position(non_real_scanner_id, orientation);
-                return;
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use advent_utils::{glam::I64Vec3, math::int_mat3::IntMat3};
 
     use crate::model::Orientation;
-
-    #[test]
-    fn test_all_rotations() {
-        let options = [["X", "NEG_X"], ["Y", "NEG_Y"], ["Z", "NEG_Z"]];
-        let mut res: Vec<String> = Vec::default();
-        for ai in 0..3 {
-            let a_options = options[ai];
-            for aii in 0..2 {
-                let a = a_options[aii];
-                for bi in 0..3 {
-                    if bi == ai {
-                        continue;
-                    }
-                    let b_options = options[bi];
-                    for bii in 0..2 {
-                        let b = b_options[bii];
-                        for ci in 0..3 {
-                            if ci == bi || ci == ai {
-                                continue;
-                            }
-                            let c_options = options[ci];
-                            for cii in 0..2 {
-                                let c = c_options[cii];
-                                res.push(format!("IntMat3::<i64>::from_axis(I64Vec3::{a}, I64Vec3::{b}, I64Vec3::{c})"))
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        for s in res {
-            println!("{s},");
-        }
-    }
 
     #[test]
     fn test_orientation() {

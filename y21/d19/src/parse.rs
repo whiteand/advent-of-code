@@ -2,7 +2,7 @@ use crate::model::State;
 
 use super::model::Scanner;
 use advent_utils::{
-    glam::{I64Vec3, IVec3},
+    glam::I64Vec3,
     winnow::{self, prelude::*},
 };
 
