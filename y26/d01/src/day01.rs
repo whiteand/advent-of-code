@@ -1,21 +1,25 @@
 use itertools::Itertools;
 
-pub fn solve(file_content: &str, cmp: impl Fn(usize, usize) -> core::cmp::Ordering) -> usize {
+pub fn solve<const TOP: usize>(
+    file_content: &str,
+    cmp: impl Fn(usize, usize) -> core::cmp::Ordering,
+) -> usize {
     advent_utils::parse::nums::<usize>(file_content)
         .counts()
         .into_iter()
         .sorted_by(|a, b| cmp(a.1, b.1))
-        .take(3)
-        .fold(1, |v, x| v * x.0)
+        .take(TOP)
+        .map(|x| x.0)
+        .product()
 }
 
 #[tracing::instrument(skip(file_content))]
 pub fn part1(file_content: &str) -> usize {
-    solve(file_content, |a, b| b.cmp(&a))
+    solve::<3>(file_content, |a, b| b.cmp(&a))
 }
 #[tracing::instrument(skip(file_content))]
 pub fn part2(file_content: &str) -> usize {
-    solve(file_content, |a, b| a.cmp(&b))
+    solve::<3>(file_content, |a, b| a.cmp(&b))
 }
 
 #[cfg(test)]
