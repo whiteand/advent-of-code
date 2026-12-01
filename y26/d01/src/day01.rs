@@ -1,28 +1,24 @@
 use itertools::Itertools;
 
-#[tracing::instrument(skip(file_content))]
-pub fn part1(file_content: &str) -> usize {
+pub fn solve(file_content: &str, cmp: impl Fn(usize, usize) -> core::cmp::Ordering) -> usize {
     file_content
         .lines()
         .filter(|x| !x.is_empty())
         .map(|x| u64::from_str_radix(x, 10).unwrap())
         .counts()
         .into_iter()
-        .sorted_by(|a, b| b.1.cmp(&a.1))
+        .sorted_by(|a, b| cmp(a.1, b.1))
         .take(3)
         .fold(1usize, |v, x| v * (x.0 as usize))
 }
+
+#[tracing::instrument(skip(file_content))]
+pub fn part1(file_content: &str) -> usize {
+    solve(file_content, |a, b| b.cmp(&a))
+}
 #[tracing::instrument(skip(file_content))]
 pub fn part2(file_content: &str) -> usize {
-    file_content
-        .lines()
-        .filter(|x| !x.is_empty())
-        .map(|x| u64::from_str_radix(x, 10).unwrap())
-        .counts()
-        .into_iter()
-        .sorted_by(|a, b| a.1.cmp(&b.1))
-        .take(3)
-        .fold(1usize, |v, x| v * (x.0 as usize))
+    solve(file_content, |a, b| a.cmp(&b))
 }
 
 #[cfg(test)]
