@@ -1,15 +1,12 @@
 use itertools::Itertools;
 
 pub fn solve(file_content: &str, cmp: impl Fn(usize, usize) -> core::cmp::Ordering) -> usize {
-    file_content
-        .lines()
-        .filter(|x| !x.is_empty())
-        .map(|x| u64::from_str_radix(x, 10).unwrap())
+    advent_utils::parse::nums::<usize>(file_content)
         .counts()
         .into_iter()
         .sorted_by(|a, b| cmp(a.1, b.1))
         .take(3)
-        .fold(1usize, |v, x| v * (x.0 as usize))
+        .fold(1, |v, x| v * x.0)
 }
 
 #[tracing::instrument(skip(file_content))]
