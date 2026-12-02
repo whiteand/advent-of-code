@@ -2,14 +2,6 @@ use itertools::Itertools;
 
 const RAINBOW_PATTERN_LEN: usize = 6;
 
-fn get_steps_after_move(old_pos: usize, new_pos: usize) -> usize {
-    if old_pos == new_pos {
-        RAINBOW_PATTERN_LEN
-    } else {
-        (RAINBOW_PATTERN_LEN + new_pos - old_pos) % RAINBOW_PATTERN_LEN
-    }
-}
-
 fn get_color_index(b: u8) -> usize {
     b"roygbv"
         .into_iter()
@@ -18,29 +10,37 @@ fn get_color_index(b: u8) -> usize {
         .unwrap()
 }
 
-fn get_steps(instructed_positions: impl Iterator<Item = (usize, usize)>) -> usize {
-    const INITIAL_POSITION: usize = 0;
+fn get_steps(instructions_with_repeats: impl Iterator<Item = (usize, usize)>) -> usize {
+    let mut steps: usize = 0;
+    let mut current_position: usize = 0;
 
-    std::iter::once((INITIAL_POSITION, 0))
-        .chain(instructed_positions)
-        .tuple_windows()
-        .map(|((old_pos, _), (new_pos, n))| {
-            get_steps_after_move(old_pos, new_pos) + (n - 1) * RAINBOW_PATTERN_LEN
-        })
-        .sum()
+    for (instructed_position, repeats) in instructions_with_repeats {
+        // Making first transition from `last_pos` to `next_pos`
+        steps += if current_position == instructed_position {
+            RAINBOW_PATTERN_LEN
+        } else {
+            (RAINBOW_PATTERN_LEN + instructed_position - current_position) % RAINBOW_PATTERN_LEN
+        };
+
+        // Making rest transitions from `next_pos` to next `next_pos`
+        steps += (repeats - 1) * RAINBOW_PATTERN_LEN;
+
+        current_position = instructed_position;
+    }
+
+    steps
 }
 
 #[tracing::instrument(skip(file_content))]
 pub fn part1(file_content: &str) -> usize {
-    get_steps(
-        file_content
-            .trim()
-            .as_bytes()
-            .into_iter()
-            .copied()
-            .map(|b| get_color_index(b))
-            .map(|p| (p, 1)),
-    )
+    let instructions_with_repeats = file_content
+        .trim()
+        .as_bytes()
+        .into_iter()
+        .copied()
+        .map(|b| (get_color_index(b), 1));
+
+    get_steps(instructions_with_repeats)
 }
 
 #[tracing::instrument(skip(file_content))]
@@ -50,14 +50,14 @@ pub fn part2(file_content: &str) -> usize {
         instruction_count[get_color_index(*i)] += 1;
     }
 
-    let transitions_to_different_colors = std::iter::once(0)
+    let instructions_with_repeats = std::iter::once(0)
         .chain((1..RAINBOW_PATTERN_LEN).rev())
         .flat_map(|pos| {
             let n = instruction_count[pos];
             if n == 0 { None } else { Some((pos, n)) }
         });
 
-    get_steps(transitions_to_different_colors)
+    get_steps(instructions_with_repeats)
 }
 
 #[cfg(test)]
