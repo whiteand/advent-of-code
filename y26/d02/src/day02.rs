@@ -1,63 +1,140 @@
-use itertools::Itertools;
-
-const RAINBOW_PATTERN_LEN: usize = 6;
-
-fn get_color_index(b: u8) -> usize {
-    b"roygbv"
-        .into_iter()
-        .find_position(|x| **x == b)
-        .map(|(p, _)| p)
-        .unwrap()
-}
-
-fn get_steps(instructions_with_repeats: impl Iterator<Item = (usize, usize)>) -> usize {
-    let mut steps: usize = 0;
-    let mut current_position: usize = 0;
-
-    for (instructed_position, repeats) in instructions_with_repeats {
-        // Making first transition from `last_pos` to `next_pos`
-        steps += if current_position == instructed_position {
-            RAINBOW_PATTERN_LEN
-        } else {
-            (RAINBOW_PATTERN_LEN + instructed_position - current_position) % RAINBOW_PATTERN_LEN
-        };
-
-        // Making rest transitions from `next_pos` to next `next_pos`
-        steps += (repeats - 1) * RAINBOW_PATTERN_LEN;
-
-        current_position = instructed_position;
-    }
-
-    steps
-}
-
 #[tracing::instrument(skip(file_content))]
 pub fn part1(file_content: &str) -> usize {
-    let instructions_with_repeats = file_content
-        .trim()
-        .as_bytes()
-        .into_iter()
-        .copied()
-        .map(|b| (get_color_index(b), 1));
-
+    let instructions_with_repeats = parse_instructions(file_content).map(|pos| (pos, 1));
     get_steps(instructions_with_repeats)
 }
 
 #[tracing::instrument(skip(file_content))]
 pub fn part2(file_content: &str) -> usize {
-    let mut instruction_count = [0usize; RAINBOW_PATTERN_LEN];
-    for i in file_content.trim().as_bytes() {
-        instruction_count[get_color_index(*i)] += 1;
+    get_steps(get_best_instructions_with_repeats(
+        parse_instructions(file_content).collect(),
+    ))
+}
+
+fn parse_instructions(file_content: &str) -> impl Iterator<Item = Color> {
+    file_content
+        .trim()
+        .as_bytes()
+        .into_iter()
+        .copied()
+        .map(|b| Color::try_from(b).unwrap())
+}
+
+impl TryFrom<u8> for Color {
+    type Error = &'static str;
+
+    fn try_from(b: u8) -> Result<Color, Self::Error> {
+        match b {
+            b'r' => Ok(Color::Red),
+            b'o' => Ok(Color::Orange),
+            b'y' => Ok(Color::Yellow),
+            b'g' => Ok(Color::Green),
+            b'b' => Ok(Color::Blue),
+            b'v' => Ok(Color::Violet),
+            _ => Err("Not a color"),
+        }
+    }
+}
+
+#[derive(PartialEq, Eq, Hash, Debug, Copy, Clone)]
+enum Color {
+    Red,
+    Orange,
+    Yellow,
+    Green,
+    Blue,
+    Violet,
+}
+
+impl Color {
+    fn all() -> [Self; 6] {
+        [
+            Self::Red,
+            Self::Orange,
+            Self::Yellow,
+            Self::Green,
+            Self::Blue,
+            Self::Violet,
+        ]
+    }
+}
+
+fn get_steps(instructions_with_repeats: impl Iterator<Item = (Color, usize)>) -> usize {
+    let mut steps: usize = 0;
+    let mut current_color = Color::Red;
+
+    for (next_color, repeats) in instructions_with_repeats {
+        // Making first transition from `last_pos` to `next_pos`
+        steps += Pattern::distance_between(current_color, next_color);
+
+        // Making rest transitions from `next_pos` to next `next_pos`
+        steps += (repeats - 1) * Pattern::LENGTH;
+
+        current_color = next_color;
     }
 
-    let instructions_with_repeats = std::iter::once(0)
-        .chain((1..RAINBOW_PATTERN_LEN).rev())
-        .flat_map(|pos| {
-            let n = instruction_count[pos];
-            if n == 0 { None } else { Some((pos, n)) }
-        });
+    steps
+}
 
-    get_steps(instructions_with_repeats)
+struct Pattern;
+
+impl Pattern {
+    const LENGTH: usize = 6;
+    fn position_of(color: Color) -> usize {
+        match color {
+            Color::Red => 0,
+            Color::Orange => 1,
+            Color::Yellow => 2,
+            Color::Green => 3,
+            Color::Blue => 4,
+            Color::Violet => 5,
+        }
+    }
+    fn distance_between(src: Color, dst: Color) -> usize {
+        if src == dst {
+            Self::LENGTH
+        } else {
+            let current = Self::position_of(src);
+            let next = Self::position_of(dst);
+            (Self::LENGTH + next - current) % Self::LENGTH
+        }
+    }
+}
+
+struct ColorsCounts([usize; Pattern::LENGTH]);
+
+impl ColorsCounts {
+    fn get(&self, color: Color) -> usize {
+        self.0[color as usize]
+    }
+}
+
+impl FromIterator<Color> for ColorsCounts {
+    fn from_iter<T: IntoIterator<Item = Color>>(iter: T) -> Self {
+        let mut res = [0usize; Pattern::LENGTH];
+        for i in iter {
+            res[i as usize] += 1;
+        }
+        Self(res)
+    }
+}
+
+fn get_best_instructions_with_repeats(
+    instruction_count: ColorsCounts,
+) -> impl Iterator<Item = (Color, usize)> {
+    [
+        Color::Red,
+        Color::Violet,
+        Color::Blue,
+        Color::Green,
+        Color::Yellow,
+        Color::Orange,
+    ]
+    .into_iter()
+    .flat_map(move |color| {
+        let n = instruction_count.get(color);
+        if n == 0 { None } else { Some((color, n)) }
+    })
 }
 
 #[cfg(test)]
