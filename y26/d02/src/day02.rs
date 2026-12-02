@@ -1,45 +1,7 @@
 use itertools::Itertools;
 
-#[derive(Debug, PartialEq, Eq, Copy, Clone, Hash)]
-enum Color {
-    Red,    //  (r)
-    Orange, //  (o)
-    Yellow, //  (y)
-    Green,  //  (g)
-    Blue,   //  (b)
-    Violet, // (v).
-}
-impl Color {
-    pub fn rainbow() -> [Color; 6] {
-        [
-            Self::Red,
-            Self::Orange,
-            Self::Yellow,
-            Self::Green,
-            Self::Blue,
-            Self::Violet,
-        ]
-    }
-}
-
-impl TryFrom<u8> for Color {
-    type Error = &'static str;
-
-    fn try_from(value: u8) -> Result<Self, Self::Error> {
-        match value {
-            b'r' => Ok(Color::Red),
-            b'o' => Ok(Color::Orange),
-            b'y' => Ok(Color::Yellow),
-            b'g' => Ok(Color::Green),
-            b'b' => Ok(Color::Blue),
-            b'v' => Ok(Color::Violet),
-            _ => Err("not a color"),
-        }
-    }
-}
-
-fn count_distance(instructions: &[Color]) -> usize {
-    let pattern = Color::rainbow();
+fn count_distance(instructions: &[u8]) -> usize {
+    let pattern = RAINBOW;
     let mut steps = 0;
     let mut p = 0;
     for i in instructions {
@@ -55,32 +17,21 @@ fn count_distance(instructions: &[Color]) -> usize {
     steps
 }
 
+const RAINBOW: &'static [u8] = b"roygbv";
+
 #[tracing::instrument(skip(file_content))]
 pub fn part1(file_content: &str) -> usize {
-    let instruction = file_content
-        .trim()
-        .as_bytes()
-        .iter()
-        .copied()
-        .map(|x| Color::try_from(x).unwrap())
-        .collect::<Vec<_>>();
-    count_distance(&instruction)
+    count_distance(&file_content.trim().as_bytes())
 }
 #[tracing::instrument(skip(file_content))]
 pub fn part2(file_content: &str) -> usize {
-    let mut instruction = file_content
-        .trim()
-        .as_bytes()
-        .iter()
-        .copied()
-        .map(|x| Color::try_from(x).unwrap())
-        .collect::<Vec<_>>();
+    let mut instruction = file_content.trim().as_bytes().to_owned();
     instruction.sort_by_key(|c| {
-        Color::rainbow()
+        RAINBOW
             .into_iter()
             .cycle()
             .skip(1)
-            .find_position(|x| x == c)
+            .find_position(|x| **x == *c)
             .map(|(p, _)| p)
             .unwrap()
     });
@@ -112,7 +63,7 @@ mod tests {
     #[rstest]
     #[case::example("rybryb", "32")]
     #[case::example("vrvbvg", "33")]
-    #[case::actual(ACTUAL, "0")]
+    #[case::actual(ACTUAL, "5515")]
     fn test_part2(#[case] input: &str, #[case] expected: &str) {
         let _guard = tracing::subscriber::set_default(
             tracing_subscriber::FmtSubscriber::builder()
