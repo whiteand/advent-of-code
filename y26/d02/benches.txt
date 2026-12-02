@@ -1,0 +1,5 @@
+// Initial
+
+y26d02    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  2.707 µs      │ 30.08 µs      │ 2.79 µs       │ 3.344 µs      │ 100     │ 100
+╰─ part2  22.79 µs      │ 40.7 µs       │ 23.6 µs       │ 24.31 µs      │ 100     │ 100

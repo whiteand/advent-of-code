@@ -33,7 +33,7 @@ macro_rules! impl_mat_2 {
              * (m3 m4)
              */
             pub const fn new(elements: [$t; 4]) -> Self  {
-                Self { elements: elements }
+                Self { elements }
             }
 
             pub const fn identity() -> Self {
