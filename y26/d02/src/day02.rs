@@ -1,38 +1,16 @@
 use itertools::Itertools;
 
-struct State {
-    position: usize,
-    steps: usize,
-}
-
 const RAINBOW_PATTERN_LEN: usize = 6;
-impl State {
-    fn new() -> Self {
-        Self {
-            position: 0,
-            steps: 0,
-        }
-    }
 
-    fn move_to(&mut self, new_position: usize) {
-        self.steps += if self.position == new_position {
-            RAINBOW_PATTERN_LEN
-        } else {
-            (RAINBOW_PATTERN_LEN + new_position - self.position) % RAINBOW_PATTERN_LEN
-        };
-        self.position = new_position;
-    }
-
-    fn move_multiple_times(&mut self, new_position: usize, n: usize) {
-        if n == 0 {
-            return;
-        }
-        self.move_to(new_position);
-        self.steps += (n - 1) * RAINBOW_PATTERN_LEN;
+fn get_steps_after_move(old_pos: usize, new_pos: usize) -> usize {
+    if old_pos == new_pos {
+        RAINBOW_PATTERN_LEN
+    } else {
+        (RAINBOW_PATTERN_LEN + new_pos - old_pos) % RAINBOW_PATTERN_LEN
     }
 }
 
-fn get_rainbow_index_by_byte(b: u8) -> usize {
+fn get_color_index(b: u8) -> usize {
     b"roygbv"
         .into_iter()
         .find_position(|x| **x == b)
@@ -40,31 +18,46 @@ fn get_rainbow_index_by_byte(b: u8) -> usize {
         .unwrap()
 }
 
+fn get_steps(instructed_positions: impl Iterator<Item = (usize, usize)>) -> usize {
+    const INITIAL_POSITION: usize = 0;
+
+    std::iter::once((INITIAL_POSITION, 0))
+        .chain(instructed_positions)
+        .tuple_windows()
+        .map(|((old_pos, _), (new_pos, n))| {
+            get_steps_after_move(old_pos, new_pos) + (n - 1) * RAINBOW_PATTERN_LEN
+        })
+        .sum()
+}
+
 #[tracing::instrument(skip(file_content))]
 pub fn part1(file_content: &str) -> usize {
-    let mut state = State::new();
-
-    for b in file_content.trim().as_bytes() {
-        state.move_to(get_rainbow_index_by_byte(*b));
-    }
-
-    state.steps
+    get_steps(
+        file_content
+            .trim()
+            .as_bytes()
+            .into_iter()
+            .copied()
+            .map(|b| get_color_index(b))
+            .map(|p| (p, 1)),
+    )
 }
 
 #[tracing::instrument(skip(file_content))]
 pub fn part2(file_content: &str) -> usize {
-    let mut counts = [0; RAINBOW_PATTERN_LEN];
+    let mut instruction_count = [0usize; RAINBOW_PATTERN_LEN];
     for i in file_content.trim().as_bytes() {
-        counts[get_rainbow_index_by_byte(*i)] += 1;
+        instruction_count[get_color_index(*i)] += 1;
     }
 
-    let mut state = State::new();
+    let transitions_to_different_colors = std::iter::once(0)
+        .chain((1..RAINBOW_PATTERN_LEN).rev())
+        .flat_map(|pos| {
+            let n = instruction_count[pos];
+            if n == 0 { None } else { Some((pos, n)) }
+        });
 
-    for b in std::iter::once(0).chain((1..RAINBOW_PATTERN_LEN).rev()) {
-        state.move_multiple_times(b, counts[b]);
-    }
-
-    state.steps
+    get_steps(transitions_to_different_colors)
 }
 
 #[cfg(test)]

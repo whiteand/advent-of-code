@@ -49,3 +49,10 @@ y26d02    fastest       │ slowest       │ median        │ mean          �
 y26d02    fastest       │ slowest       │ median        │ mean          │ samples │ iters
 ├─ part1  1.249 µs      │ 6.707 µs      │ 1.291 µs      │ 1.385 µs      │ 100     │ 100
 ╰─ part2  1.082 µs      │ 6.249 µs      │ 1.249 µs      │ 1.337 µs      │ 100     │ 100
+
+// After immutable
+
+Timer precision: 41 ns
+y26d02    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  1.291 µs      │ 6.999 µs      │ 1.332 µs      │ 1.451 µs      │ 100     │ 100
+╰─ part2  1.165 µs      │ 6.207 µs      │ 1.207 µs      │ 1.305 µs      │ 100     │ 100
