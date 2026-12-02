@@ -17,3 +17,35 @@ Timer precision: 41 ns
 y26d02    fastest       │ slowest       │ median        │ mean          │ samples │ iters
 ├─ part1  1.624 µs      │ 41.49 µs      │ 1.666 µs      │ 2.099 µs      │ 100     │ 100
 ╰─ part2  6.415 µs      │ 18.95 µs      │ 6.499 µs      │ 6.922 µs      │ 100     │ 100
+
+// After ind by byte
+
+Timer precision: 41 ns
+y26d02    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  687 ns        │ 879.6 ns      │ 692.2 ns      │ 699.1 ns      │ 100     │ 800
+╰─ part2  3.624 µs      │ 20.58 µs      │ 3.666 µs      │ 3.938 µs      │ 100     │ 100
+
+// After formula in part 2
+
+y26d02    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  665.8 ns      │ 707.4 ns      │ 671.1 ns      │ 677.5 ns      │ 100     │ 800
+╰─ part2  3.415 µs      │ 12.45 µs      │ 3.458 µs      │ 3.705 µs      │ 100     │ 100
+
+// After counts approach
+
+y26d02    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  686.5 ns      │ 733.4 ns      │ 696.9 ns      │ 707 ns        │ 100     │ 800
+╰─ part2  1.196 µs      │ 1.28 µs       │ 1.238 µs      │ 1.238 µs      │ 100     │ 400
+
+// After State approach
+Timer precision: 41 ns
+
+y26d02    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  1.29 µs       │ 7.082 µs      │ 1.332 µs      │ 1.503 µs      │ 100     │ 100
+╰─ part2  1.165 µs      │ 45.62 µs      │ 1.29 µs       │ 2.142 µs      │ 100     │ 100
+
+// After fold in part 1
+
+y26d02    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  1.249 µs      │ 6.707 µs      │ 1.291 µs      │ 1.385 µs      │ 100     │ 100
+╰─ part2  1.082 µs      │ 6.249 µs      │ 1.249 µs      │ 1.337 µs      │ 100     │ 100
