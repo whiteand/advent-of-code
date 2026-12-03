@@ -1,0 +1,13 @@
+Initial
+
+Timer precision: 41 ns
+y26d03    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  8.199 ms      │ 17.66 ms      │ 8.346 ms      │ 8.528 ms      │ 100     │ 100
+╰─ part2  18.1 ms       │ 42.65 ms      │ 19.12 ms      │ 19.4 ms       │ 100     │ 100
+
+After inlining trees hash calculation
+
+Timer precision: 41 ns
+y26d03    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  5.718 ms      │ 6.296 ms      │ 5.908 ms      │ 5.93 ms       │ 100     │ 100
+╰─ part2  18.12 ms      │ 20.76 ms      │ 19.25 ms      │ 19.25 ms      │ 100     │ 100
