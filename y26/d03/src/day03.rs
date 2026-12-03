@@ -27,11 +27,11 @@ pub fn count_squares<'a>(input: &str, pred: impl Fn(IVec2, IVec2) -> bool) -> us
                 return None;
             }
             let c = (b - a).rotate(IVec2::Y) + b;
-            if !grid.contains_at(c, &b'#') {
+            if !grid.contains_copy_at(c, b'#') {
                 return None;
             }
             let d = (c - b).rotate(IVec2::Y) + c;
-            if !grid.contains_at(d, &b'#') {
+            if !grid.contains_copy_at(d, b'#') {
                 return None;
             }
             Some([a, b, c, d])

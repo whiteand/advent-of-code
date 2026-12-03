@@ -39,3 +39,10 @@ Timer precision: 41 ns
 y26d03    fastest       │ slowest       │ median        │ mean          │ samples │ iters
 ├─ part1  1.614 ms      │ 1.815 ms      │ 1.642 ms      │ 1.65 ms       │ 100     │ 100
 ╰─ part2  3.933 ms      │ 4.197 ms      │ 4.005 ms      │ 4.023 ms      │ 100     │ 100
+
+After contains_copy_at 
+
+Timer precision: 41 ns
+y26d03    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  1.611 ms      │ 1.808 ms      │ 1.63 ms       │ 1.645 ms      │ 100     │ 100
+╰─ part2  3.926 ms      │ 4.122 ms      │ 3.962 ms      │ 3.973 ms      │ 100     │ 100
