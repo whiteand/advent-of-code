@@ -30,7 +30,7 @@ pub fn count_squares<'a>(input: &str, pred: impl Fn(IVec2, IVec2) -> bool) -> us
             if !grid.contains_copy_at(c, b'#') {
                 return None;
             }
-            let d = (c - b).rotate(IVec2::Y) + c;
+            let d = a - b + c;
             if !grid.contains_copy_at(d, b'#') {
                 return None;
             }

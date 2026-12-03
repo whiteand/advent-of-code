@@ -66,3 +66,10 @@ Timer precision: 41 ns
 y26d03    fastest       │ slowest       │ median        │ mean          │ samples │ iters
 ├─ part1  1.61 ms       │ 1.788 ms      │ 1.626 ms      │ 1.631 ms      │ 1000    │ 1000
 ╰─ part2  4.206 ms      │ 9.771 ms      │ 4.24 ms       │ 4.272 ms      │ 1000    │ 1000
+
+After d calculation update:
+
+Timer precision: 41 ns
+y26d03    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  1.609 ms      │ 2.066 ms      │ 1.631 ms      │ 1.649 ms      │ 1000    │ 1000
+╰─ part2  3.923 ms      │ 4.228 ms      │ 3.953 ms      │ 3.961 ms      │ 1000    │ 1000
