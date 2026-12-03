@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AoC 2026 · День 2: Fulminating Farmland</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --panel: #171b26;
+    --panel2: #1f2433;
+    --border: #2a3042;
+    --text: #e8eaf0;
+    --muted: #9aa3b5;
+    --accent: #facc15;
+    --ok: #4ade80;
+    --r: #ef4444;
+    --o: #f97316;
+    --y: #eab308;
+    --g: #22c55e;
+    --b: #3b82f6;
+    --v: #a855f7;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, "Segoe UI", system-ui, Roboto, sans-serif;
+    font-size: clamp(14px, 1.15vw + 4px, 21px);
+    line-height: 1.45;
+  }
+  .slide {
+    position: absolute; inset: 0 0 56px 0;
+    padding: 4vh 6vw 2vh;
+    display: none; flex-direction: column; justify-content: center;
+    overflow-y: auto;
+  }
+  .slide.active { display: flex; animation: fadein .35s ease; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .inner { width: 100%; max-width: 1180px; margin: 0 auto; }
+  .kicker { color: var(--accent); font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 600; margin-bottom: .3rem; }
+  h1 { font-size: 3.2rem; margin: 0 0 .5rem; line-height: 1.1; }
+  h2 { font-size: 2rem; margin: 0 0 1.1rem; line-height: 1.15; }
+  h3 { font-size: 1.15rem; margin: 0 0 .5rem; color: var(--muted); font-weight: 600; }
+  p { margin: .4rem 0 .8rem; }
+  .muted { color: var(--muted); }
+  .big { font-size: 1.35rem; }
+  code, .mono { font-family: var(--mono); }
+  :not(pre) > code { background: var(--panel2); padding: .05em .35em; border-radius: 5px; font-size: .92em; }
+  em { color: var(--accent); font-style: normal; font-weight: 600; }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem; align-items: start; }
+  .code-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 2rem; align-items: start; }
+  .story { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+  .scene { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 1rem 1.1rem; position: relative; border-top: 4px solid var(--accent); }
+  .scene:nth-child(1) { border-top-color: var(--r); } .scene:nth-child(2) { border-top-color: var(--y); }
+  .scene:nth-child(3) { border-top-color: var(--g); } .scene:nth-child(4) { border-top-color: var(--v); }
+  .scene .num { font-family: var(--mono); font-size: 2rem; font-weight: 800; color: var(--muted); opacity: .5; line-height: 1; }
+  .scene h3 { color: var(--text); margin: .4rem 0; }
+  .scene p { font-size: .9rem; margin: 0; }
+  .proof-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 1.6rem; align-items: start; }
+  .recall { display: flex; flex-wrap: wrap; gap: .3rem .45rem; margin: -.6rem 0 1rem; font-size: .72rem; color: var(--muted); }
+  .recall > span { background: var(--panel); border: 1px solid var(--border); border-radius: 999px; padding: .12rem .6rem; }
+  .recall .c { height: 1.3em; min-width: 1.3em; font-size: .9em; }
+  .viz { display: flex; flex-direction: column; gap: .7rem; min-height: 320px; }
+  .viz > * { animation: fadein .3s ease; }
+  .viz svg { width: 100%; display: block; margin: 0 auto; }
+  .viz svg text { font-family: var(--mono); }
+  .viz-cap { font-size: .85rem; margin: 0; line-height: 1.45; }
+  .viz-step { font-family: var(--mono); font-size: .7rem; color: var(--accent); letter-spacing: .08em; text-transform: uppercase; }
+  .gboxes { display: flex; align-items: center; gap: .6rem; }
+  .gboxes .arr { color: var(--muted); }
+  .gbox { display: flex; flex-direction: column; align-items: center; gap: .15rem; background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: .4rem .7rem; font-family: var(--mono); font-size: .8rem; }
+  .sc { height: 1.35em; border-radius: 3px; }
+  .sc.k { background: repeating-linear-gradient(45deg, #59627e 0 3px, #2a3042 3px 6px); }
+  .legend { display: flex; gap: 1rem; font-size: .75rem; color: var(--muted); align-items: center; }
+  .legend .sc { width: 1.2em; display: inline-block; vertical-align: middle; margin-right: .3rem; }
+  .strip-row { display: flex; flex-direction: column; gap: .3rem; }
+  .strip { display: flex; gap: 5px; flex-wrap: wrap; }
+  .strip .grp { display: flex; gap: 1px; }
+  .strip .sc { width: .8em; height: 1.4em; border-radius: 2px; }
+  ol.proof { margin: 0; padding-left: 1.4rem; }
+  ol.proof li { margin: .55rem 0; font-size: .95rem; }
+  ol.proof li::marker { color: var(--accent); font-weight: 700; }
+  .posmap { display: grid; grid-template-columns: repeat(6, 2em); gap: .3rem; justify-items: center; font-family: var(--mono); color: var(--muted); font-size: .9rem; }
+  .grid-wide { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 2rem; align-items: start; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 1rem 1.2rem; }
+  .callout { border-left: 4px solid var(--accent); background: #facc1510; padding: .7rem 1rem; border-radius: 0 10px 10px 0; margin: .8rem 0; }
+  ul.clean { list-style: none; padding: 0; margin: 0; }
+  ul.clean li { margin: .55rem 0; padding-left: 1.6rem; position: relative; }
+  ul.clean li::before { content: "›"; position: absolute; left: .3rem; color: var(--accent); font-weight: 700; }
+
+  /* progressive disclosure */
+  .frag { opacity: 0; transform: translateY(8px); transition: opacity .35s, transform .35s; }
+  .frag.shown { opacity: 1; transform: none; }
+
+  /* color chips */
+  .c { display: inline-flex; align-items: center; justify-content: center; min-width: 1.5em; height: 1.5em; padding: 0 .3em;
+       border-radius: 6px; font-family: var(--mono); font-weight: 800; color: #111; font-size: .95em; vertical-align: middle; }
+  .c-r { background: var(--r); } .c-o { background: var(--o); } .c-y { background: var(--y); }
+  .c-g { background: var(--g); } .c-b { background: var(--b); } .c-v { background: var(--v); }
+
+  /* tape */
+  .tape-wrap { position: relative; }
+  .tape { display: flex; gap: 3px; overflow-x: auto; padding: 30px 4px 22px; scroll-behavior: smooth; }
+  .tape::-webkit-scrollbar { height: 6px; } .tape::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  .cell { flex: 0 0 26px; height: 34px; border-radius: 6px; display: flex; align-items: center; justify-content: center;
+          font-family: var(--mono); font-weight: 800; color: #0009; opacity: .28; position: relative; transition: opacity .25s, transform .25s; }
+  .cell.path { opacity: .7; }
+  .cell.stop { opacity: 1; }
+  .cell.robot { opacity: 1; transform: translateY(-3px); box-shadow: 0 0 0 2px #fff, 0 0 18px #fff6; }
+  .cell.robot::before { content: "▼"; position: absolute; top: -26px; color: #fff; font-size: 16px; }
+  .cell.mark::after { content: attr(data-i); position: absolute; bottom: -20px; font-size: 11px; color: var(--muted); font-weight: 500; }
+
+  /* controls */
+  .controls { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .6rem 0; }
+  button { font: inherit; font-size: .85rem; background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+           border-radius: 8px; padding: .4rem .8rem; cursor: pointer; transition: background .15s, border-color .15s; }
+  button:hover { background: #283048; border-color: #3a4360; }
+  button.primary { background: var(--accent); color: #111; border-color: var(--accent); font-weight: 700; }
+  button.primary:hover { background: #fde047; }
+  button:disabled { opacity: .4; cursor: default; }
+  .player { gap: .35rem; }
+  .player button { padding: .4rem .6rem; white-space: nowrap; }
+  input[type=text] { font-family: var(--mono); font-size: 1rem; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+                     border-radius: 8px; padding: .45rem .7rem; width: 18em; letter-spacing: .08em; }
+  input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  label.small { font-size: .8rem; color: var(--muted); }
+  .presets { display: flex; gap: .4rem; flex-wrap: wrap; }
+  .presets button { font-family: var(--mono); font-size: .78rem; padding: .25rem .55rem; }
+  .warn { color: #fca5a5; font-size: .8rem; min-height: 1.1em; }
+
+  .prog { font-family: var(--mono); font-size: 1.15rem; letter-spacing: .12em; word-break: break-all; }
+  .prog span { opacity: .35; transition: opacity .2s; }
+  .prog span.done { opacity: 1; }
+  .prog span.cur { opacity: 1; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 5px; }
+  .status { min-height: 2.6em; font-size: 1rem; }
+  .total { font-size: 2.2rem; font-weight: 800; font-family: var(--mono); color: var(--accent); }
+
+  table.log { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: .8rem; }
+  table.log th { color: var(--muted); font-weight: 500; text-align: left; padding: .2rem .4rem; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--panel); }
+  table.log td { padding: .18rem .4rem; border-bottom: 1px solid #ffffff08; }
+  table.log tr.cur td { background: #facc1522; }
+  table.log tr.future td { opacity: .3; }
+  .logbox { max-height: 28vh; overflow-y: auto; }
+
+  /* code */
+  pre.code { background: #0b0d13; border: 1px solid var(--border); border-radius: 12px; padding: .8rem 0; margin: 0; overflow-x: auto;
+             font-family: var(--mono); font-size: .78rem; line-height: 1.55; }
+  pre.code .ln { display: block; padding: 0 1rem; border-left: 3px solid transparent; }
+  pre.code .ln.hl { background: #facc1514; border-left-color: var(--accent); }
+  pre.code .ln.dim { opacity: .45; }
+  .tk-kw { color: #c792ea; } .tk-ty { color: #82aaff; } .tk-str { color: #c3e88d; } .tk-num { color: #f78c6c; }
+  .tk-com { color: #6b7590; font-style: italic; } .tk-fn { color: #ffcb6b; } .tk-mac { color: #89ddff; }
+
+  /* wheel */
+  .wheel svg { width: 100%; max-width: 380px; display: block; margin: 0 auto; }
+  .wheel .node { cursor: pointer; transition: r .2s; }
+  .wheel text { font-family: var(--mono); font-weight: 800; pointer-events: none; }
+
+  .rank { display: grid; grid-template-columns: auto auto 1fr auto; gap: .35rem .6rem; align-items: center; }
+  .rank .bar { height: 1.1em; border-radius: 4px; transition: width .35s; }
+  .rank .d { font-family: var(--mono); font-weight: 700; }
+
+  .bars { display: grid; grid-template-columns: repeat(6, 1fr); gap: .5rem; align-items: end; height: 120px; }
+  .bars .col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
+  .bars .bar { width: 70%; border-radius: 5px 5px 0 0; transition: height .3s; min-height: 2px; }
+  .bars .n { font-family: var(--mono); font-size: .8rem; }
+
+  .cands { display: flex; gap: .4rem; flex-wrap: wrap; min-height: 2.2em; align-items: center; }
+  .cand { display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .45rem; border-radius: 8px; border: 1px solid var(--border);
+          font-family: var(--mono); font-size: .85rem; opacity: .6; }
+  .cand.best { opacity: 1; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+
+  .chain { display: flex; align-items: center; gap: .6rem; font-size: 1.6rem; flex-wrap: wrap; margin: 1rem 0; }
+  .chain .c { width: 2em; height: 2em; font-size: 1.1em; border-radius: 10px; }
+  .chain .arr { color: var(--muted); }
+
+  table.calc { border-collapse: collapse; font-family: var(--mono); font-size: .95rem; width: 100%; }
+  table.calc td, table.calc th { padding: .4rem .7rem; border-bottom: 1px solid var(--border); text-align: left; }
+  table.calc th { color: var(--muted); font-weight: 500; }
+  table.calc tr.sum td { border-bottom: none; font-weight: 800; color: var(--accent); }
+
+  .bench { display: grid; grid-template-columns: 11em 1fr 1fr; gap: .25rem .8rem; align-items: center; font-size: .8rem; }
+  .bench .hdr { color: var(--muted); font-weight: 600; }
+  .bench .bw { display: flex; align-items: center; gap: .4rem; }
+  .bench .bb { height: .85em; border-radius: 3px; }
+  .bench .v { font-family: var(--mono); color: var(--muted); white-space: nowrap; }
+
+  .answers { display: flex; gap: 1.5rem; margin-top: 1rem; }
+  .answers .panel { flex: 1; text-align: center; }
+  .answers .total { font-size: 2.8rem; }
+
+  /* footer */
+  footer { position: fixed; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center; gap: 1rem; padding: 0 1.5rem;
+           background: #0b0d13; border-top: 1px solid var(--border); }
+  footer .progress { flex: 1; height: 4px; background: var(--panel2); border-radius: 2px; overflow: hidden; }
+  footer .progress div { height: 100%; background: linear-gradient(90deg, var(--r), var(--o), var(--y), var(--g), var(--b), var(--v)); transition: width .3s; }
+  footer .count { font-family: var(--mono); font-size: .8rem; color: var(--muted); min-width: 4.5em; text-align: right; }
+  footer .hint { font-size: .72rem; color: var(--muted); }
+  .title-rainbow { background: linear-gradient(90deg, var(--r), var(--o), var(--y), var(--g), var(--b), var(--v)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+  @media (max-width: 900px) {
+    .grid2, .grid-wide, .code-grid, .proof-grid { grid-template-columns: minmax(0, 1fr); }
+    .story { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    h1 { font-size: 2.2rem; } h2 { font-size: 1.5rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 1. Титул -->
+<section class="slide">
+  <div class="inner">
+    <div class="kicker">Advent of Code 2026 · День 2</div>
+    <h1>Fulminating Farmland<br><span class="title-rainbow">Робот і кольорові точки</span></h1>
+    <p class="big muted" style="max-width: 40em">Як порахувати пройдену відстань, а потім переставити програму так, щоб робот пройшов якомога далі.</p>
+    <div class="tape-wrap" style="margin-top: 2rem"><div class="tape" id="title-tape"></div></div>
+    <p class="muted" style="margin-top: 2rem; font-size: .85rem">Гортати: <code>→</code> / <code>←</code> / <code>Пробіл</code>. Слайди з анімаціями розкриваються покроково.</p>
+  </div>
+</section>
+
+<!-- Лор -->
+<section class="slide">
+  <div class="inner">
+    <div class="kicker">Історія</div>
+    <h2>Ферма, що збирає грім</h2>
+    <div class="story">
+      <div class="scene frag">
+        <div class="num">1</div>
+        <h3>Перша зупинка потяга</h3>
+        <p>Ми їдемо потягом і виходимо на великій фермі серед полів. Але приїхали ми не по врожай.</p>
+      </div>
+      <div class="scene frag">
+        <div class="num">2</div>
+        <h3>Урожай — <em>грім</em></h3>
+        <p>Ферма ловить грім із бур, що проходять повз. Тому ящики, які вантажать у потяг, так дивно <em>гуркотять</em>. <span class="muted">Fulminating означає «громовий, що гримить».</span></p>
+      </div>
+      <div class="scene frag">
+        <div class="num">3</div>
+        <h3>Робот ельфів</h3>
+        <p>Тікаючи від шуму, ми натрапляємо на ельфів із роботом. Він іде по кольорових точках <span class="c c-r">r</span><span class="c c-o">o</span><span class="c c-y">y</span><span class="c c-g">g</span><span class="c c-b">b</span><span class="c c-v">v</span> і дорогою поливає, удобрює та прополює бур'яни.</p>
+      </div>
+      <div class="scene frag">
+        <div class="num">4</div>
+        <h3>Два питання ельфів</h3>
+        <p><strong>Ч. 1:</strong> як далеко заведе робота його програма?<br>
+           <strong>Ч. 2:</strong> цього замало, а клавіатура зламана, тож літери можна лише <em>переставити</em>.</p>
+      </div>
+    </div>
+    <p class="muted frag" style="margin-top:1.2rem; font-size:.85rem">Пасхалка з умови: робот із програмою <code>vvvvvv</code> виявляється «дуже стрибучим».</p>
+  </div>
+</section>
+
+<!-- 2. Умова -->
+<section class="slide">
+  <div class="inner">
+    <div class="kicker">Частина 1 · Умова</div>
+    <h2>Робот ходить по нескінченній кольоровій стрічці</h2>
+    <div class="tape-wrap"><div class="tape" id="intro-tape"></div></div>
+    <ul class="clean">
+      <li>Точки повторюються з періодом 6: <span class="c c-r">r</span><span class="c c-o">o</span><span class="c c-y">y</span><span class="c c-g">g</span><span class="c c-b">b</span><span class="c c-v">v</span> <span class="c c-r">r</span><span class="c c-o">o</span>…</li>
+      <li class="frag">Робот стартує на <em>червоній</em> точці.</li>
+      <li class="frag">Програма — це рядок кольорів. Кожна інструкція означає: <em>іди до наступної точки цього кольору</em>.</li>
+      <li class="frag">Зі старту <code>o</code> — це 1 крок, а <code>r</code> — це <em>6</em> кроків: поточна точка не рахується, шукаємо наступну.</li>
+    </ul>
+    <div class="callout frag"><strong>Питання:</strong> яку сумарну відстань пройде робот, виконавши всю програму?</div>
+  </div>
+</section>
+
+<!-- 3. Інтерактив ч.1 -->
+<section class="slide">
+  <div class="inner">
+    <div class="kicker">Частина 1 · Спробуйте самі</div>
+    <h2>Виконуємо програму крок за кроком</h2>
+    <div class="controls">
+      <input type="text" id="p1-input" value="obbvb" maxlength="60" spellcheck="false" aria-label="Програма">
+      <div class="presets" id="p1-presets">
+        <button data-p="obbvb">obbvb → 16</button>
+        <button data-p="roygbv">roygbv → 11</button>
+        <button data-p="vbgyor">vbgyor → 30</button>
+        <button data-p="vvvvvv">vvvvvv → 35</button>
+      </div>
+    </div>
+    <div class="warn" id="p1-warn"></div>
+    <div class="prog" id="p1-prog"></div>
+    <div class="tape-wrap"><div class="tape" id="p1-tape"></div></div>
+    <div class="grid-wide">
+      <div>
+        <div class="controls player" id="p1-player">
+          <button data-act="reset">⏮ Скинути</button>
+          <button data-act="back">◀ Назад</button>
+          <button data-act="step" class="primary">Крок ▶</button>
+          <button data-act="play">▶ Відтворити</button>
+          <button data-act="end">До кінця ⏭</button>
+        </div>
+        <div class="status" id="p1-status"></div>
+        <div><span class="muted">Пройдено:</span> <span class="total" id="p1-total">0</span></div>
+      </div>
+      <div class="panel logbox"><table class="log" id="p1-log"></table></div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. Ідея: колесо -->
+<section class="slide">
+  <div class="inner">
+    <div class="kicker">Частина 1 · Ключова ідея</div>
+    <h2>Стрічка — це насправді коло з 6 кольорів</h2>
+    <div class="grid2">
+      <div class="wheel"><svg id="wheel1" viewBox="0 0 340 340"></svg>
+        <p class="muted" style="text-align:center; font-size:.8rem">Клікніть колір, щоб зробити його поточним</p></div>
+      <div>
+        <ul class="clean">
+          <li class="frag">Позиція на стрічці не важлива — важливий лише <em>поточний колір</em> (позиція mod 6).</li>
+          <li class="frag">Робот завжди рухається за годинниковою стрілкою по колу.</li>
+          <li class="frag">Відстань від кольору <code>a</code> до кольору <code>b</code>:
+            <div class="panel mono" style="margin-top:.5rem">d = (b − a + 6) mod 6<br><span class="muted">а якщо</span> a = b, <span class="muted">то</span> d = 6</div></li>
+          <li class="frag">Отже, кожен крок рахується за <em>O(1)</em>, і стан — це одне значення: поточний колір.</li>
+        </ul>
+        <div class="status" id="wheel1-info" style="margin-top:1rem"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Код: колір і відстань -->
+<section class="slide">
+  <div class="inner">
+    <div class="kicker">Частина 1 · Код</div>
+    <h2>Колір → позиція на колі → відстань</h2>
+    <div class="code-grid">
+      <div>
+        <script type="text/plain" class="rust">enum Color {
+    Red,
+    Orange,
+    Yellow,
+    Green,
+    Blue,
+    Violet,
+}</script>
+        <h3 style="margin-top:1.2rem">Позиція на колі</h3>
+        <div class="posmap">
+          <span class="c c-r">r</span><span class="c c-o">o</span><span class="c c-y">y</span><span class="c c-g">g</span><span class="c c-b">b</span><span class="c c-v">v</span>
+          <span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span>
+        </div>
+        <p class="muted" style="font-size:.85rem; margin-top:1rem">Наприклад, <span class="c c-b">b</span> → <span class="c c-y">y</span>: (6 + 2 − 4) mod 6 = <em>4</em></p>
+      </div>
+      <script type="text/plain" class="rust" data-hl="13-21">struct Pattern;
+
+impl Pattern {
+    const LENGTH: usize = 6;
+    fn position_of(color: Color) -> usize {
+        match color {
+            Color::Red => 0,
+            Color::Orange => 1,
+            // ...
+            Color::Violet => 5,
+        }
+    }
+    fn distance_between(src: Color, dst: Color) -> usize {
+        if src == dst {
+            Self::LENGTH
+        } else {
+            let current = Self::position_of(src);
+            let next = Self::position_of(dst);
+            (Self::LENGTH + next - current) % Self::LENGTH
+        }
+    }
+}</script>
+    </div>
+    <p class="muted" style="margin-top:1rem">Додаємо <code>+ LENGTH</code> перед відніманням, щоб <code>usize</code> не пішов у мінус. Випадок «той самий колір» обробляємо окремо: він дає 6, а не 0.</p>
+  </div>
+</section>
+
+<!-- 6. Код: get_steps -->
+<section class="slide">
+  <div class="inner">
+    <div class="kicker">Частина 1 · Код</div>
+    <h2>Один прохід по програмі</h2>
+    <div class="grid-wide">
+      <script type="text/plain" class="rust" data-hl="1-5,7-20">pub fn part1(file_content: &str) -> usize {
+    let instructions_with_repeats =
+        parse_instructions(file_content).map(|pos| (pos, 1));
+    get_steps(instructions_with_repeats)
+}
+
+fn get_steps(
+    instructions_with_repeats: impl Iterator<Item = (Color, usize)>,
+) -> usize {
+    let mut steps: usize = 0;
+    let mut current_color = Color::Red;
+
+    for (next_color, repeats) in instructions_with_repeats {
+        steps += Pattern::distance_between(current_color, next_color);
+        steps += (repeats - 1) * Pattern::LENGTH;
+        current_color = next_color;
+    }
+
+    steps
+}</script>
+      <div>
+        <ul class="clean">
+          <li>Стан — лише <code>current_color</code>, починаємо з <code>Red</code>.</li>
+          <li class="frag"><code>get_steps</code> приймає пари <code>(колір, повтори)</code>. У першій частині кожна інструкція має <code>repeats = 1</code>, тому другий доданок дорівнює 0.</li>
+          <li class="frag">Навіщо тоді <code>repeats</code>? Повторення того самого кольору — це завжди рівно <em>6</em> кроків. Це знадобиться в частині 2.</li>
+          <li class="frag">Складність: <em>O(n)</em> за часом, <em>O(1)</em> за пам'яттю, а парсинг лінивий (ітератор).</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 7. Умова ч.2 -->
+<section class="slide">
+  <div class="inner">
+    <div class="kicker">Частина 2 · Умова</div>
+    <h2>Переставте інструкції, щоб робот пройшов якомога далі</h2>
+    <ul class="clean">
+      <li>Нових літер додати не можна, можна лише <em>переставити</em> наявні.</li>
+      <li class="frag">Правило ельфів (жадібне): перед кожним кроком обирати інструкцію, яка дає <em>найдовший</em> перехід.</li>
+      <li class="frag">Приклад <code>rybryb</code> → <code>rrbbyy</code>:
+        <div class="panel" style="margin-top:.5rem">
+          <table class="calc">
+            <tr><th>де стоїмо</th><th>варіанти</th><th>обираємо</th></tr>
+            <tr><td><span class="c c-r">r</span></td><td>r=6, y=2, b=4</td><td><span class="c c-r">r</span> +6</td></tr>
+            <tr><td><span class="c c-r">r</span></td><td>r=6, y=2, b=4</td><td><span class="c c-r">r</span> +6</td></tr>
+            <tr><td><span class="c c-r">r</span></td><td>y=2, b=4</td><td><span class="c c-b">b</span> +4</td></tr>
+            <tr><td><span class="c c-b">b</span></td><td>b=6, y=4</td><td><span class="c c-b">b</span> +6</td></tr>
+            <tr><td><span class="c c-b">b</span></td><td>y=4</td><td><span class="c c-y">y</span> +4</td></tr>
+            <tr><td><span class="c c-y">y</span></td><td>y=6</td><td><span class="c c-y">y</span> +6</td></tr>
+            <tr class="sum"><td colspan="2">разом</td><td>32</td></tr>
+          </table>
+        </div>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<!-- 8. Спостереження: рейтинг -->
+<section class="slide">
+  <div class="inner">
+    <div class="kicker">Частина 2 · Спостереження</div>
+    <h2>Який хід найкращий? Крок <em>назад</em> по колу</h2>
+    <div class="grid2">
+      <div class="wheel"><svg id="wheel2" viewBox="0 0 340 340"></svg>
+        <p class="muted" style="text-align:center; font-size:.8rem">Клікніть колір, щоб зробити його поточним</p></div>
+      <div>
+        <h3>Рейтинг ходів з поточного кольору</h3>
+        <div class="rank" id="rank2"></div>
+        <div class="callout frag" style="margin-top:1.2rem">Найкраще — <em>той самий колір</em> (6). Далі — сусід <em>проти</em> годинникової стрілки (5), потім наступний (4) і так далі.</div>
+        <p class="frag muted">Усі 6 відстаней різні, тому жадібний вибір завжди однозначний, без нічиїх.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 9. Наслідок: фіксований порядок -->
+<section class="slide">
+  <div class="inner">
+    <div class="kicker">Частина 2 · Головний висновок</div>
+    <h2>Жадібний порядок завжди однаковий</h2>
+    <ul class="clean">
+      <li class="frag">Стоїмо на <span class="c c-r">r</span>. Найкращий хід — <span class="c c-r">r</span>. Після нього ми знову на <span class="c c-r">r</span>, тож витрачаємо <em>всі</em> <code>r</code> поспіль.</li>
+      <li class="frag"><code>r</code> закінчились. Найкращий з решти — найближчий колір «назад»: <span class="c c-v">v</span>, а якщо їх немає, то <span class="c c-b">b</span>, потім <span class="c c-g">g</span>…</li>
+      <li class="frag">Перейшли на <span class="c c-v">v</span>: тепер так само витрачаємо всі <code>v</code>, а потім рухаємося далі назад.</li>
+      <li class="frag">Кольори лише <em>закінчуються</em> й ніколи не з'являються знову, тому повертатися до вже використаного кольору не доводиться.</li>
+    </ul>
+    <div class="chain frag">
+      <span class="c c-r">r</span><span class="arr">→</span><span class="c c-v">v</span><span class="arr">→</span><span class="c c-b">b</span><span class="arr">→</span><span class="c c-g">g</span><span class="arr">→</span><span class="c c-y">y</span><span class="arr">→</span><span class="c c-o">o</span>
+    </div>
+    <div class="callout frag">Переставлена програма — це просто <em>всі r, потім всі v, b, g, y, o</em>. Сортувати чи симулювати жадібний вибір не потрібно, досить <em>порахувати кольори</em>.</div>
+  </div>
+</section>
+
+<!-- Доведення · верхня межа -->
+<section class="slide">
+  <div class="inner">
+    <div class="kicker">Частина 2 · Доведення · Крок 1 з 2</div>
+    <h2>Верхня межа: будь-яка перестановка дає D ≤ 6n − M</h2>
+    <div class="recall"><span>n — кількість інструкцій</span><span>P<sub>j</sub> — позиція робота на стрічці після j кроків; D = P<sub>n</sub></span><span>відкат(c) — на скільки c позаду <span class="c c-r">r</span>: <span class="c c-r">r</span>0 <span class="c c-v">v</span>1 <span class="c c-b">b</span>2 <span class="c c-g">g</span>3 <span class="c c-y">y</span>4 <span class="c c-o">o</span>5</span><span>M — найбільший відкат серед кольорів програми</span></div>
+    <div class="proof-grid">
+      <div>
+        <ol class="proof">
+          <li class="frag">Один крок — не більше 6. Отже, після j кроків <span class="mono">P<sub>j</sub> ≤ 6j</span>.</li>
+          <li class="frag">Точки кольору c стоять лише на позиціях <span class="mono">6m − відкат(c)</span>, тобто на відкат(c) не дотягують до кратного 6.<br><span class="muted">Жовті: 2, 8, 14, … = 6m − 4.</span></li>
+          <li class="frag">Нехай c* — колір програми з відкатом M, і робот уперше стає на нього на кроці j. Тоді P<sub>j</sub> ≤ 6j і має вигляд 6m − M, тож <span class="mono">P<sub>j</sub> ≤ 6j − M</span>.</li>
+          <li class="frag">Кожен із решти n − j кроків додає не більше 6:<br><span class="mono">D ≤ 6j − M + 6(n − j) = 6n − M</span>. <strong style="color:var(--ok)">∎</strong></li>
+        </ol>
+      </div>
+      <div class="panel viz" data-viz="ub"></div>
+    </div>
+  </div>
+</section>
+
+<!-- Доведення · досяжність -->
+<section class="slide">
+  <div class="inner">
+    <div class="kicker">Частина 2 · Доведення · Крок 2 з 2</div>
+    <h2>Жадібний порядок дає рівно 6n − M</h2>
+    <div class="recall"><span>n — кількість інструкцій</span><span>P<sub>j</sub> — позиція робота на стрічці після j кроків; D = P<sub>n</sub></span><span>відкат(c) — на скільки c позаду <span class="c c-r">r</span>: <span class="c c-r">r</span>0 <span class="c c-v">v</span>1 <span class="c c-b">b</span>2 <span class="c c-g">g</span>3 <span class="c c-y">y</span>4 <span class="c c-o">o</span>5</span><span>M — найбільший відкат серед кольорів програми</span></div>
+    <div class="proof-grid">
+      <div>
+        <ol class="proof">
+          <li class="frag">Жадібна програма — це групи <span class="c c-r">r</span>… <span class="c c-v">v</span>… <span class="c c-b">b</span>… <span class="c c-g">g</span>… <span class="c c-y">y</span>… <span class="c c-o">o</span>… (лише ті, що є). Їхні відкати 0, 1, 2, 3, 4, 5 <em>зростають</em>.<br><span class="muted">Позначимо відкати груп по черзі <span class="mono">a<sub>1</sub> &lt; a<sub>2</sub> &lt; … &lt; a<sub>t</sub></span>, а для старту на <span class="c c-r">r</span> — <span class="mono">a<sub>0</sub> = 0</span>.</span></li>
+          <li class="frag">Повтор того самого кольору — крок рівно 6: нічого не втрачаємо.</li>
+          <li class="frag">Перехід до групи номер i — крок <span class="mono">6 − (a<sub>i</sub> − a<sub>i−1</sub>)</span>: втрачаємо рівно a<sub>i</sub> − a<sub>i−1</sub>.<br><span class="muted">Наприклад, <span class="c c-r">r</span>→<span class="c c-b">b</span>: 6 − (2 − 0) = 4.</span></li>
+          <li class="frag">Сумарна втрата:<br><span class="mono">(a<sub>1</sub> − a<sub>0</sub>) + (a<sub>2</sub> − a<sub>1</sub>) + … + (a<sub>t</sub> − a<sub>t−1</sub>)</span><br>Кожне проміжне a<sub>i</sub> входить раз із «+» і раз із «−» і скорочується. Лишається <span class="mono">a<sub>t</sub> − a<sub>0</sub> = a<sub>t</sub></span>. Відкати зростають, тож відкат останньої групи найбільший: <span class="mono">a<sub>t</sub> = M</span>. Отже, <span class="mono">D = 6n − M</span>. <strong style="color:var(--ok)">∎</strong></li>
+        </ol>
+      </div>
+      <div class="panel viz" data-viz="gr"></div>
+    </div>
+    <div class="callout frag"><strong>Висновок.</strong> Будь-яка перестановка дає ≤ 6n − M, а жадібна — рівно 6n − M. Отже, жадібна дає максимум. <strong style="color:var(--ok)">∎</strong>
+      <br><span class="muted" style="font-size:.85rem">Бонус: відповідь частини 2 — це просто <span class="mono">6n − M</span>, без симуляції. Наприклад, vrvbvg: 36 − 3 = 33; groovyyoyo: 60 − 5 = 55.</span></div>
+  </div>
+</section>
+
+<!-- 10. Інтерактив ч.2 -->
+<section class="slide">
+  <div class="inner">
+    <div class="kicker">Частина 2 · Спробуйте самі</div>
+    <h2>Жадібна симуляція і формула дають однаковий результат</h2>
+    <div class="controls">
+      <input type="text" id="p2-input" value="rybryb" maxlength="60" spellcheck="false" aria-label="Програма">
+      <div class="presets" id="p2-presets">
+        <button data-p="rybryb">rybryb → 32</button>
+        <button data-p="vrvbvg">vrvbvg → 33</button>
+        <button data-p="groovyyoyo">groovyyoyo → 55</button>
+        <button data-p="roygbvroygbvroygbv">roygbv×3 → 103</button>
+      </div>
+    </div>
+    <div class="warn" id="p2-warn"></div>
+    <div class="grid-wide">
+      <div>
+        <h3>Переставлена програма</h3>
+        <div class="prog" id="p2-prog"></div>
+        <div class="tape-wrap"><div class="tape" id="p2-tape"></div></div>
+        <div class="controls player" id="p2-player">
+          <button data-act="reset">⏮ Скинути</button>
+          <button data-act="back">◀ Назад</button>
+          <button data-act="step" class="primary">Крок ▶</button>
+          <button data-act="play">▶ Відтворити</button>
+          <button data-act="end">До кінця ⏭</button>
+        </div>
+        <h3>Наступний вибір: усі доступні ходи</h3>
+        <div class="cands" id="p2-cands"></div>
+        <div class="status" id="p2-status"></div>
+      </div>
+      <div>
+        <h3>Залишок інструкцій</h3>
+        <div class="bars" id="p2-bars"></div>
+        <div style="margin-top:.8rem"><span class="muted">Жадібна симуляція:</span> <span class="total" id="p2-total">0</span></div>
+        <div class="panel" style="margin-top:.6rem">
+          <h3>Формула за групами</h3>
+          <div id="p2-formula" class="mono" style="font-size:.85rem"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 11. Формула групами -->
+<section class="slide">
+  <div class="inner">
+    <div class="kicker">Частина 2 · Формула</div>
+    <h2>Кожна група кольору = один перехід + (n − 1) × 6</h2>
+    <div class="grid2">
+      <div>
+        <p>Для групи <code>(колір, n)</code>:</p>
+        <ul class="clean">
+          <li class="frag">перший крок — перехід з попереднього кольору: <code>distance_between(cur, color)</code>;</li>
+          <li class="frag">решта <code>n − 1</code> кроків — повтори того самого кольору, по <em>6</em> кожен.</li>
+        </ul>
+        <p class="frag">Саме це вже вміє <code>get_steps</code> з частини 1, якщо передати йому справжні <code>repeats</code>.</p>
+      </div>
+      <div class="panel frag">
+        <h3>rybryb → групи (r,2) (b,2) (y,2)</h3>
+        <table class="calc">
+          <tr><th>група</th><th>перехід</th><th>повтори</th><th>сума</th></tr>
+          <tr><td><span class="c c-r">r</span> × 2</td><td>r→r = 6</td><td>1 × 6</td><td>12</td></tr>
+          <tr><td><span class="c c-b">b</span> × 2</td><td>r→b = 4</td><td>1 × 6</td><td>10</td></tr>
+          <tr><td><span class="c c-y">y</span> × 2</td><td>b→y = 4</td><td>1 × 6</td><td>10</td></tr>
+          <tr class="sum"><td colspan="3">разом</td><td>32</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 12. Код ч.2 -->
+<section class="slide">
+  <div class="inner">
+    <div class="kicker">Частина 2 · Код</div>
+    <h2>Порахувати кольори і пройти їх у фіксованому порядку</h2>
+    <div class="grid2">
+      <script type="text/plain" class="rust" data-hl="1-5,9-16">pub fn part2(file_content: &str) -> usize {
+    get_steps(get_best_instructions_with_repeats(
+        parse_instructions(file_content).collect(),
+    ))
+}
+
+struct ColorsCounts([usize; Pattern::LENGTH]);
+
+impl FromIterator<Color> for ColorsCounts {
+    fn from_iter<T: IntoIterator<Item = Color>>(iter: T) -> Self {
+        let mut res = [0usize; Pattern::LENGTH];
+        for i in iter {
+            res[i as usize] += 1;
+        }
+        Self(res)
+    }
+}</script>
+      <div>
+        <script type="text/plain" class="rust" data-hl="4-11">fn get_best_instructions_with_repeats(
+    instruction_count: ColorsCounts,
+) -> impl Iterator<Item = (Color, usize)> {
+    [
+        Color::Red,
+        Color::Violet,
+        Color::Blue,
+        Color::Green,
+        Color::Yellow,
+        Color::Orange,
+    ]
+    .into_iter()
+    .flat_map(move |color| {
+        let n = instruction_count.get(color);
+        if n == 0 { None } else { Some((color, n)) }
+    })
+}</script>
+        <ul class="clean" style="margin-top:.8rem; font-size:.9rem">
+          <li><code>collect()</code> одразу збирає підрахунок у <code>ColorsCounts</code> через <code>FromIterator</code>, без проміжного <code>Vec</code>.</li>
+          <li>Відсутні кольори пропускаються, а <code>get_steps</code> використовується той самий, що й у частині 1.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 13. Складність і бенчмарки -->
+<section class="slide">
+  <div class="inner">
+    <div class="kicker">Продуктивність</div>
+    <h2>Від 23.6 µs до 1.2 µs у частині 2</h2>
+    <div class="grid-wide">
+      <div class="panel">
+        <div class="bench" id="bench"></div>
+        <p class="muted" style="font-size:.72rem; margin-bottom:0">Медіани з <code>benches.txt</code> (divan), у мікросекундах.</p>
+      </div>
+      <div>
+        <ul class="clean">
+          <li><strong>Частина 1:</strong> один прохід, <em>O(n)</em> часу, <em>O(1)</em> пам'яті.</li>
+          <li><strong>Частина 2:</strong> підрахунок кольорів за <em>O(n)</em>, потім максимум 6 груп за <em>O(1)</em>.</li>
+          <li class="frag">Найбільший виграш дали не мікрооптимізації, а <em>зміна алгоритму</em>: жадібну симуляцію замінили формулою, а потім підрахунком кольорів.</li>
+          <li class="frag">Зрештою частина 2 стала навіть <em>швидшою</em> за частину 1: вона лише рахує байти й не виконує ніякої логіки на кожному кроці.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 14. Підсумок -->
+<section class="slide">
+  <div class="inner">
+    <div class="kicker">Підсумок</div>
+    <h2>Три ідеї, які розв'язують задачу</h2>
+    <ul class="clean big">
+      <li class="frag">Нескінченна стрічка — це <em>коло з 6 кольорів</em>, а стан — лише поточний колір.</li>
+      <li class="frag">Найкращий хід — <em>той самий колір</em>, далі крок назад по колу, тож порядок фіксований: <span class="c c-r">r</span><span class="c c-v">v</span><span class="c c-b">b</span><span class="c c-g">g</span><span class="c c-y">y</span><span class="c c-o">o</span>.</li>
+      <li class="frag">Групу однакових кольорів рахуємо формулою: <em>перехід + (n − 1) × 6</em>, через спільну <code>get_steps</code>.</li>
+    </ul>
+    <div class="answers frag">
+      <div class="panel"><div class="muted">Частина 1</div><div class="total">3397</div></div>
+      <div class="panel"><div class="muted">Частина 2</div><div class="total">5515</div></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <button id="nav-prev" aria-label="Попередній слайд">←</button>
+  <button id="nav-next" aria-label="Наступний слайд">→</button>
+  <div class="progress"><div id="progress-bar"></div></div>
+  <span class="hint">← → Пробіл · Home / End</span>
+  <span class="count" id="counter"></span>
+</footer>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+  // ---------- domain ----------
+  const COLORS = ['r', 'o', 'y', 'g', 'b', 'v'];
+  const NAMES = { r: 'червоний', o: 'помаранчевий', y: 'жовтий', g: 'зелений', b: 'синій', v: 'фіолетовий' };
+  const HEX = { r: '#ef4444', o: '#f97316', y: '#eab308', g: '#22c55e', b: '#3b82f6', v: '#a855f7' };
+  const BEST_ORDER = ['r', 'v', 'b', 'g', 'y', 'o'];
+  const idx = c => COLORS.indexOf(c);
+  const dist = (from, to) => ((idx(to) - idx(from) + 6) % 6) || 6;
+  const chip = c => `<span class="c c-${c}">${c}</span>`;
+
+  function sanitize(raw) {
+    const lower = raw.toLowerCase().replace(/\s+/g, '');
+    const clean = [...lower].filter(ch => COLORS.includes(ch)).join('');
+    return { clean, invalid: clean.length !== lower.length };
+  }
+
+  function simulate1(prog) {
+    let pos = 0;
+    return [...prog].map(ch => {
+      const d = dist(COLORS[pos % 6], ch);
+      const s = { ch, from: pos, to: pos + d, d };
+      pos += d;
+      return s;
+    });
+  }
+
+  function countColors(prog) {
+    const counts = Object.fromEntries(COLORS.map(c => [c, 0]));
+    for (const ch of prog) counts[ch]++;
+    return counts;
+  }
+
+  function simulate2(prog) {
+    const counts = countColors(prog);
+    let cur = 'r', pos = 0;
+    const steps = [];
+    for (let i = 0; i < prog.length; i++) {
+      const candidates = COLORS.filter(c => counts[c] > 0)
+        .map(c => ({ c, d: dist(cur, c) }))
+        .sort((a, b) => b.d - a.d);
+      const { c, d } = candidates[0];
+      counts[c]--;
+      steps.push({ ch: c, from: pos, to: pos + d, d, candidates, countsAfter: { ...counts } });
+      pos += d;
+      cur = c;
+    }
+    return steps;
+  }
+
+  function formula2(prog) {
+    const counts = countColors(prog);
+    let cur = 'r', total = 0;
+    const groups = [];
+    for (const c of BEST_ORDER) {
+      const n = counts[c];
+      if (!n) continue;
+      const first = dist(cur, c);
+      const sum = first + (n - 1) * 6;
+      groups.push({ c, n, from: cur, first, sum });
+      total += sum;
+      cur = c;
+    }
+    return { groups, total };
+  }
+
+  // ---------- tape ----------
+  function renderTape(el, { length, robot = null, pathFrom = null, pathTo = null, stops = new Set() }) {
+    let html = '';
+    for (let i = 0; i < length; i++) {
+      const c = COLORS[i % 6];
+      const cls = ['cell', `c-${c}`];
+      if (pathFrom !== null && i > pathFrom && i < pathTo) cls.push('path');
+      if (stops.has(i)) cls.push('stop');
+      if (i === robot) cls.push('robot');
+      if (i % 6 === 0) cls.push('mark');
+      html += `<div class="${cls.join(' ')}" data-i="${i}">${c}</div>`;
+    }
+    el.innerHTML = html;
+    if (robot !== null) {
+      const cell = el.children[robot];
+      const target = cell.offsetLeft - el.clientWidth / 2 + cell.offsetWidth / 2;
+      el.scrollLeft = Math.max(0, target);
+    }
+  }
+
+  // ---------- player ----------
+  function makePlayer(root, api) {
+    let timer = null;
+    const playBtn = $('[data-act=play]', root);
+    const stop = () => { clearInterval(timer); timer = null; playBtn.textContent = '▶ Відтворити'; };
+    const sync = () => {
+      const k = api.get(), max = api.max();
+      $('[data-act=back]', root).disabled = k === 0;
+      $('[data-act=reset]', root).disabled = k === 0;
+      $('[data-act=step]', root).disabled = k >= max;
+      $('[data-act=end]', root).disabled = k >= max;
+    };
+    const set = v => { api.set(Math.max(0, Math.min(api.max(), v))); sync(); };
+    root.addEventListener('click', e => {
+      const act = e.target.closest('button')?.dataset.act;
+      if (!act) return;
+      if (act !== 'play') stop();
+      if (act === 'reset') set(0);
+      if (act === 'back') set(api.get() - 1);
+      if (act === 'step') set(api.get() + 1);
+      if (act === 'end') set(api.max());
+      if (act === 'play') {
+        if (timer) return stop();
+        if (api.get() >= api.max()) set(0);
+        playBtn.textContent = '⏸ Пауза';
+        timer = setInterval(() => {
+          if (api.get() >= api.max()) return stop();
+          set(api.get() + 1);
+        }, 650);
+      }
+    });
+    return { sync, stop };
+  }
+
+  function renderProg(el, prog, k) {
+    el.innerHTML = [...prog].map((ch, i) =>
+      `<span class="${i < k - 1 ? 'done' : i === k - 1 ? 'cur' : ''}" style="color:${HEX[ch]}">${ch}</span>`
+    ).join('') || '<span class="muted">(порожньо)</span>';
+  }
+
+  function setupInput(input, presets, warn, onChange) {
+    const apply = () => {
+      const { clean, invalid } = sanitize(input.value);
+      warn.textContent = invalid ? 'Дозволені лише літери r o y g b v, решту символів проігноровано.' : '';
+      onChange(clean);
+    };
+    input.addEventListener('input', apply);
+    presets.addEventListener('click', e => {
+      const p = e.target.closest('button')?.dataset.p;
+      if (!p) return;
+      input.value = p;
+      apply();
+    });
+    apply();
+  }
+
+  // ---------- part 1 simulator ----------
+  (function setupSim1() {
+    const tape = $('#p1-tape'), prog = $('#p1-prog'), status = $('#p1-status'), total = $('#p1-total'), log = $('#p1-log');
+    let program = '', steps = [], k = 0;
+    const render = () => {
+      const last = steps.length ? steps[steps.length - 1].to : 0;
+      const cur = k ? steps[k - 1] : null;
+      renderTape(tape, {
+        length: Math.max(42, last + 8),
+        robot: cur ? cur.to : 0,
+        pathFrom: cur ? cur.from : null,
+        pathTo: cur ? cur.to : null,
+        stops: new Set([0, ...steps.slice(0, k).map(s => s.to)]),
+      });
+      renderProg(prog, program, k);
+      const sum = steps.slice(0, k).reduce((a, s) => a + s.d, 0);
+      total.textContent = sum;
+      status.innerHTML = cur
+        ? `Інструкція ${chip(cur.ch)} (${NAMES[cur.ch]}): з позиції ${cur.from} ${chip(COLORS[cur.from % 6])} до ${cur.to} → <em>+${cur.d}</em>` +
+          (k === steps.length ? ` · <strong style="color:var(--ok)">Готово!</strong>` : '')
+        : `Робот на старті: позиція 0, ${chip('r')} червоний.`;
+      let acc = 0;
+      log.innerHTML = '<tr><th>#</th><th>інстр.</th><th>з → до</th><th>+d</th><th>сума</th></tr>' +
+        steps.map((s, i) => {
+          acc += s.d;
+          const cls = i === k - 1 ? 'cur' : i >= k ? 'future' : '';
+          return `<tr class="${cls}"><td>${i + 1}</td><td>${chip(s.ch)}</td><td>${s.from} → ${s.to}</td><td>+${s.d}</td><td>${acc}</td></tr>`;
+        }).join('');
+      const row = log.rows[k];
+      if (row && k) row.scrollIntoView({ block: 'nearest' });
+    };
+    const player = makePlayer($('#p1-player'), { get: () => k, max: () => steps.length, set: v => { k = v; render(); } });
+    setupInput($('#p1-input'), $('#p1-presets'), $('#p1-warn'), clean => {
+      player.stop();
+      program = clean; steps = simulate1(clean); k = 0;
+      render(); player.sync();
+    });
+  })();
+
+  // ---------- part 2 simulator ----------
+  (function setupSim2() {
+    const tape = $('#p2-tape'), prog = $('#p2-prog'), status = $('#p2-status'), total = $('#p2-total'),
+          bars = $('#p2-bars'), cands = $('#p2-cands'), formula = $('#p2-formula');
+    let original = '', steps = [], k = 0, initialCounts = {}, f = { groups: [], total: 0 };
+    const render = () => {
+      const last = steps.length ? steps[steps.length - 1].to : 0;
+      const cur = k ? steps[k - 1] : null;
+      renderTape(tape, {
+        length: Math.max(42, last + 8),
+        robot: cur ? cur.to : 0,
+        pathFrom: cur ? cur.from : null,
+        pathTo: cur ? cur.to : null,
+        stops: new Set([0, ...steps.slice(0, k).map(s => s.to)]),
+      });
+      renderProg(prog, steps.map(s => s.ch).join(''), k);
+      const sum = steps.slice(0, k).reduce((a, s) => a + s.d, 0);
+      total.textContent = sum;
+
+      const counts = cur ? cur.countsAfter : initialCounts;
+      const maxN = Math.max(1, ...Object.values(initialCounts));
+      bars.innerHTML = COLORS.map(c =>
+        `<div class="col"><span class="n">${counts[c]}</span><div class="bar" style="height:${(counts[c] / maxN) * 80}%;background:${HEX[c]}"></div>${chip(c)}</div>`
+      ).join('');
+
+      const next = steps[k];
+      const here = cur ? cur.ch : 'r';
+      cands.innerHTML = next
+        ? `<span class="muted" style="font-size:.85rem">з ${chip(here)}:</span> ` +
+          next.candidates.map((x, i) => `<span class="cand ${i === 0 ? 'best' : ''}">${chip(x.c)} ${x.d}</span>`).join('')
+        : '<span class="muted">Інструкції закінчились.</span>';
+
+      status.innerHTML = cur
+        ? `Узяли ${chip(cur.ch)} → <em>+${cur.d}</em>, позиція ${cur.to}.` +
+          (k === steps.length
+            ? ` <strong style="color:var(--ok)">${sum === f.total ? '✓ Збігається з формулою' : '✗ Не збігається'}</strong>`
+            : '')
+        : `Старт на ${chip('r')}. Оригінальна програма: <code>${original || '—'}</code>`;
+    };
+    const renderFormula = () => {
+      formula.innerHTML = f.groups.length
+        ? f.groups.map(g =>
+            `<div style="margin:.2rem 0">${chip(g.c)}×${g.n}: ${g.from}→${g.c} = ${g.first}` +
+            (g.n > 1 ? ` + ${g.n - 1}×6` : '') + ` = <strong>${g.sum}</strong></div>`
+          ).join('') +
+          `<div style="margin-top:.4rem;border-top:1px solid var(--border);padding-top:.4rem">разом: <span style="color:var(--accent);font-weight:800">${f.total}</span></div>`
+        : '<span class="muted">—</span>';
+    };
+    const player = makePlayer($('#p2-player'), { get: () => k, max: () => steps.length, set: v => { k = v; render(); } });
+    setupInput($('#p2-input'), $('#p2-presets'), $('#p2-warn'), clean => {
+      player.stop();
+      original = clean;
+      initialCounts = countColors(clean);
+      steps = simulate2(clean);
+      f = formula2(clean);
+      k = 0;
+      renderFormula(); render(); player.sync();
+    });
+  })();
+
+  // ---------- wheel ----------
+  function setupWheel(svg, onChange) {
+    const C = 170, R = 105, LR = 148, NR = 24;
+    let current = 'r';
+    const pt = (i, r) => {
+      const a = (-90 + i * 60) * Math.PI / 180;
+      return [C + r * Math.cos(a), C + r * Math.sin(a)];
+    };
+    const render = () => {
+      let s = `<defs><marker id="${svg.id}-arr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#4b5470"/></marker></defs>`;
+      for (let i = 0; i < 6; i++) {
+        const a1 = (-90 + i * 60 + 17) * Math.PI / 180, a2 = (-90 + (i + 1) * 60 - 17) * Math.PI / 180;
+        const [x1, y1] = [C + R * Math.cos(a1), C + R * Math.sin(a1)];
+        const [x2, y2] = [C + R * Math.cos(a2), C + R * Math.sin(a2)];
+        s += `<path d="M${x1},${y1} A${R},${R} 0 0 1 ${x2},${y2}" fill="none" stroke="#4b5470" stroke-width="2" marker-end="url(#${svg.id}-arr)"/>`;
+      }
+      COLORS.forEach((c, i) => {
+        const [x, y] = pt(i, R);
+        const [lx, ly] = pt(i, LR);
+        const isCur = c === current;
+        const d = dist(current, c);
+        s += `<circle class="node" data-c="${c}" cx="${x}" cy="${y}" r="${isCur ? NR + 4 : NR}" fill="${HEX[c]}"
+                stroke="${isCur ? '#fff' : 'none'}" stroke-width="3"/>`;
+        s += `<text x="${x}" y="${y + 6}" text-anchor="middle" font-size="18" fill="#111">${c}</text>`;
+        s += `<text x="${lx}" y="${ly + 6}" text-anchor="middle" font-size="17" fill="${d === 6 ? '#facc15' : '#e8eaf0'}">${d}</text>`;
+      });
+      s += `<text x="${C}" y="${C - 6}" text-anchor="middle" font-size="12" fill="#9aa3b5">відстань</text>`;
+      s += `<text x="${C}" y="${C + 14}" text-anchor="middle" font-size="12" fill="#9aa3b5">від ${current}</text>`;
+      svg.innerHTML = s;
+      onChange(current);
+    };
+    svg.addEventListener('click', e => {
+      const c = e.target.closest('.node')?.dataset.c;
+      if (c) { current = c; render(); }
+    });
+    render();
+  }
+
+  setupWheel($('#wheel1'), cur => {
+    const others = COLORS.map(c => `${chip(c)} ${dist(cur, c)}`).join(' &nbsp;');
+    $('#wheel1-info').innerHTML = `З ${chip(cur)} (${NAMES[cur]}): ${others}`;
+  });
+
+  setupWheel($('#wheel2'), cur => {
+    const ranked = COLORS.map(c => ({ c, d: dist(cur, c) })).sort((a, b) => b.d - a.d);
+    $('#rank2').innerHTML = ranked.map((x, i) =>
+      `<span class="muted mono">${i + 1}.</span>${chip(x.c)}` +
+      `<div class="bar" style="width:${x.d / 6 * 100}%;background:${HEX[x.c]}"></div><span class="d">${x.d}</span>`
+    ).join('');
+  });
+
+  // ---------- static tapes ----------
+  renderTape($('#title-tape'), { length: 36, stops: new Set([...Array(36).keys()]) });
+  renderTape($('#intro-tape'), { length: 30, robot: 0, stops: new Set([0]) });
+
+  // ---------- benchmarks ----------
+  (function setupBench() {
+    const data = [
+      ['Початкова версія', 2.79, 23.6],
+      ['Без enum Color', 1.832, 6.874],
+      ['Без collect', 1.666, 6.499],
+      ['Індекс за байтом', 0.692, 3.666],
+      ['Формула в ч. 2', 0.671, 3.458],
+      ['Підрахунок кольорів', 0.697, 1.238],
+      ['State-підхід', 1.332, 1.29],
+      ['fold у ч. 1', 1.291, 1.249],
+      ['Іммутабельна', 1.332, 1.207],
+    ];
+    const max = 23.6;
+    const bar = (v, color) =>
+      `<div class="bw"><div class="bb" style="width:${Math.max(1, v / max * 100)}%;background:${color}"></div><span class="v">${v}</span></div>`;
+    $('#bench').innerHTML =
+      '<span class="hdr">етап</span><span class="hdr">частина 1</span><span class="hdr">частина 2</span>' +
+      data.map(([n, a, b]) => `<span>${n}</span>${bar(a, 'var(--b)')}${bar(b, 'var(--o)')}`).join('');
+  })();
+
+  // ---------- code highlighting ----------
+  const KW = new Set('fn let mut for in if else match impl struct enum const pub return move type where as use mod'.split(' '));
+  const LIT = new Set('Self self Some None Ok Err true false'.split(' '));
+  function highlight(src) {
+    const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const re = /(\/\/[^\n]*)|(#\[[^\]]*\])|(b?'[^'\n]*'|"(?:[^"\\]|\\.)*")|\b([A-Za-z_][A-Za-z0-9_]*)\b(\s*\()?|\b(\d+)\b/g;
+    let out = '', last = 0, m;
+    while ((m = re.exec(src))) {
+      out += esc(src.slice(last, m.index));
+      last = re.lastIndex;
+      if (m[1]) out += `<span class="tk-com">${esc(m[1])}</span>`;
+      else if (m[2]) out += `<span class="tk-mac">${esc(m[2])}</span>`;
+      else if (m[3]) out += `<span class="tk-str">${esc(m[3])}</span>`;
+      else if (m[4]) {
+        const w = m[4];
+        const cls = KW.has(w) ? 'tk-kw' : LIT.has(w) ? 'tk-kw' : /^[A-Z]/.test(w) ? 'tk-ty' : m[5] ? 'tk-fn' : '';
+        out += cls ? `<span class="${cls}">${w}</span>` : w;
+        if (m[5]) out += esc(m[5]);
+      } else if (m[6]) out += `<span class="tk-num">${m[6]}</span>`;
+    }
+    return out + esc(src.slice(last));
+  }
+  function parseRanges(s) {
+    const set = new Set();
+    (s || '').split(',').filter(Boolean).forEach(part => {
+      const [a, b] = part.split('-').map(Number);
+      for (let i = a; i <= (b || a); i++) set.add(i);
+    });
+    return set;
+  }
+  $$('script.rust').forEach(node => {
+    const hl = parseRanges(node.dataset.hl);
+    const lines = highlight(node.textContent.replace(/^\n/, '')).split('\n');
+    const pre = document.createElement('pre');
+    pre.className = 'code';
+    pre.innerHTML = lines.map((l, i) => {
+      const cls = hl.size ? (hl.has(i + 1) ? 'hl' : 'dim') : '';
+      return `<span class="ln ${cls}">${l || ' '}</span>`;
+    }).join('');
+    node.replaceWith(pre);
+  });
+
+  // ---------- proof visualizations ----------
+  const ACC = '#facc15';
+
+  function walk(prog) {
+    let c = 'r', pos = 0;
+    return [...prog].map((x, i) => {
+      const d = dist(c, x);
+      pos += d;
+      const s = { j: i + 1, from: c, to: x, d, k: 6 - d, pos };
+      c = x;
+      return s;
+    });
+  }
+
+  const legend = `<div class="legend"><span><span class="sc" style="background:${ACC}"></span>кольорові — довжина кроку</span><span><span class="sc k"></span>сірі — недобір до 6</span></div>`;
+
+  function strip(label, prog) {
+    const w = walk(prog);
+    const D = w[w.length - 1].pos, lost = 6 * w.length - D;
+    const groups = w.map(s =>
+      `<span class="grp">${[...Array(6)].map((_, i) => i < s.d ? `<span class="sc" style="background:${HEX[s.to]}"></span>` : '<span class="sc k"></span>').join('')}</span>`
+    ).join('');
+    return `<div class="strip-row"><span style="font-size:.85rem">${label}: <span class="mono">D = ${D}</span>, <span class="mono muted">недобір = ${lost}</span></span><div class="strip">${groups}</div></div>`;
+  }
+
+  // The real tape from part 1: cell p has color COLORS[p % 6].
+  function tapeSVG(o) {
+    const W = 17, CW = 15, X0 = 10, CY = 34, CH = 22;
+    const x = p => X0 + p * W, cx = p => x(p) + CW / 2;
+    const width = X0 * 2 + o.len * W;
+    let s = '';
+    (o.shades || []).forEach(sh => {
+      s += `<rect x="${x(sh.a) - 2}" y="${CY - 4}" width="${x(sh.b) - x(sh.a) + CW + 4}" height="${CH + 8}" rx="4" fill="${ACC}33" stroke="${ACC}" stroke-width="1.5"/>`;
+      if (sh.label) s += `<text x="${(x(sh.a) + x(sh.b) + CW) / 2}" y="${CY + CH + 52}" text-anchor="middle" font-size="10" font-weight="800" fill="${ACC}">${sh.label}</text>`;
+    });
+    for (let p = 0; p < o.len; p++) {
+      const c = COLORS[p % 6];
+      const dim = o.only ? !o.only.includes(c) : false;
+      s += `<rect x="${x(p)}" y="${CY}" width="${CW}" height="${CH}" rx="3" fill="${HEX[c]}" opacity="${dim ? .15 : .85}"/>`;
+      s += `<text x="${cx(p)}" y="${CY + 15}" text-anchor="middle" font-size="10" font-weight="800" fill="#111" opacity="${dim ? .3 : 1}">${c}</text>`;
+      s += `<text x="${cx(p)}" y="${CY + CH + 10}" text-anchor="middle" font-size="7.5" fill="#9aa3b5">${p}</text>`;
+    }
+    (o.ticks || []).forEach(t => {
+      s += `<line x1="${cx(t.p)}" y1="${CY - 14}" x2="${cx(t.p)}" y2="${CY - 3}" stroke="#e8eaf0" stroke-width="1.5"/>`;
+      s += `<text x="${cx(t.p)}" y="${CY - 18}" text-anchor="middle" font-size="8.5" fill="#e8eaf0">${t.label}</text>`;
+    });
+    (o.notes || []).forEach(n => {
+      s += `<text x="${cx(n.p)}" y="${CY - 18}" text-anchor="middle" font-size="8.5" font-weight="800" fill="${ACC}">${n.label}</text>`;
+    });
+    const at = {};
+    (o.marks || []).forEach(m => { (at[m.p] = at[m.p] || []).push(m.j); });
+    const mY = CY + CH + 16;
+    Object.entries(at).forEach(([p, js]) => {
+      const col = (o.emph || []).includes(+p) ? ACC : '#e8eaf0';
+      s += `<path d="M${cx(+p)},${mY} l-5,8 h10 z" fill="${col}"/>`;
+      s += `<text x="${cx(+p)}" y="${mY + 19}" text-anchor="middle" font-size="9" fill="${col}">j=${js.join(',')}</text>`;
+    });
+    const height = CY + CH + 58;
+    return `<svg viewBox="0 0 ${width} ${height}">${s}</svg>`;
+  }
+
+  const marksOf = prog => [{ p: 0, j: 0 }, ...walk(prog).map(s => ({ p: s.pos, j: s.j }))];
+  const ticks6 = n => [...Array(n)].map((_, i) => ({ p: 6 * (i + 1), label: `6·${i + 1}` }));
+
+  const vizView = (step, title, body, cap) =>
+    `<div class="viz-step">${step}</div><h3 style="margin:0">${title}</h3>${body}<p class="viz-cap">${cap}</p>`;
+
+  const VIZ = {
+    ub(el, n) {
+      const len = 25, marks = marksOf('rybb'), ticks = ticks6(4);
+      if (n <= 1) {
+        el.innerHTML = vizView('Твердження 1', 'Робот ніколи не обганяє 6j',
+          tapeSVG({ len, marks, ticks }),
+          'Приклад — програма rybb без перестановки (n = 4). Трикутник j — де робот після j кроків, рисочки зверху — позиції 6j. Жоден трикутник не стоїть правіше своєї рисочки.');
+      } else if (n === 2) {
+        el.innerHTML = vizView('Твердження 2', 'Колір фіксує, наскільки точка не дотягує до 6m',
+          tapeSVG({ len, ticks, only: ['y'], notes: [2, 8, 14, 20].map(p => ({ p, label: '−4' })) }),
+          'Найдальший колір цієї програми — y (відкат 4, тож M = 4). Жовті точки стоять на 2, 8, 14, 20: кожна рівно на 4 лівіше кратного 6.');
+      } else if (n === 3) {
+        el.innerHTML = vizView('Твердження 3', 'Уперше на y — недобір уже щонайменше M',
+          tapeSVG({ len, marks, ticks, emph: [8], shades: [{ a: 9, b: 12, label: 'недобір ≥ 4' }] }),
+          'Робот уперше стає на y на кроці j = 2, у позиції 8. Найдальша жовта точка, досяжна за 2 кроки, — 12 − 4 = 8. Отже, до 6j уже бракує щонайменше M = 4.');
+      } else {
+        el.innerHTML = vizView('Твердження 4', 'Втрачене не надолужити',
+          tapeSVG({ len, marks, ticks, emph: [16], shades: [{ a: 21, b: 24, label: '−M' }] }),
+          'Кожен наступний крок ≤ 6, тож відставання від 6j може лише рости. Тому D ≤ 24 − 4 = 20 (рамка — недосяжний хвіст). Тут D = 16, ще менше.');
+      }
+    },
+    gr(el, n) {
+      const len = 25, marks = marksOf('rbby'), ticks = ticks6(4);
+      if (n <= 1) {
+        const box = (c, cnt) => `<div class="gbox">${chip(c)}<span>×${cnt}</span><span class="muted">відкат ${BEST_ORDER.indexOf(c)}</span></div>`;
+        el.innerHTML = vizView('Твердження 1', 'Та сама програма rybb, переставлена жадібно: rbby',
+          `<div class="gboxes">${box('r', 1)}<span class="arr">→</span>${box('b', 2)}<span class="arr">→</span>${box('y', 1)}</div>` + tapeSVG({ len, ticks }),
+          'Групи йдуть у порядку r v b g y o, тобто зі зростанням відкату: 0, 2, 4.');
+      } else if (n === 2) {
+        el.innerHTML = vizView('Твердження 2', 'Повтор кольору — рівно 6, відставання не змінюється',
+          tapeSVG({ len, ticks, marks: marks.slice(0, 4), emph: [16], shades: [{ a: 11, b: 12, label: '−2' }, { a: 17, b: 18, label: '−2' }] }),
+          'Крок b→b (j = 3) — рівно 6: робот відставав від 6j на 2 і далі відстає на 2. Повтори нічого не втрачають.');
+      } else if (n === 3) {
+        el.innerHTML = vizView('Твердження 3', 'Перехід між групами втрачає різницю відкатів',
+          tapeSVG({ len, ticks, marks, emph: [10, 20], shades: [{ a: 11, b: 12, label: '−2' }, { a: 21, b: 24, label: '−4' }] }),
+          'r→b: крок 4 = 6 − (2 − 0), відставання стає 2. b→y: крок 4 = 6 − (4 − 2), відставання зростає ще на 2 і стає 4.');
+      } else if (n === 4) {
+        el.innerHTML = vizView('Твердження 4', 'Втрати складаються рівно в M',
+          tapeSVG({ len, ticks, marks, emph: [20], shades: [{ a: 21, b: 24, label: '−4 = −M' }] }),
+          'Відкати: a<sub>0</sub> = 0 (старт), a<sub>1</sub> = 0 (r), a<sub>2</sub> = 2 (b), a<sub>3</sub> = 4 (y). Втрати: (0 − 0) + (2 − 0) + (4 − 2) — нуль і двійка входять із «+» і з «−» і скорочуються, лишається 4 − 0 = 4 = M. Робот закінчує на 20 = 24 − 4, рівно на верхній межі з попереднього слайду.');
+      } else {
+        el.innerHTML = vizView('Висновок', 'Та сама програма: жадібна проти довільної',
+          legend + strip('Жадібна rbby', 'rbby') + strip('Без перестановки rybb', 'rybb'),
+          'В обох випадках 24 клітинки. У жадібній недобір лише M = 4, тому D = 20 — максимум. У будь-якій іншій недобір ≥ 4.');
+      }
+    },
+  };
+
+  function updateViz(slide) {
+    const el = $('.viz', slide);
+    if (!el) return;
+    const n = frags(slide).filter(f => f.classList.contains('shown')).length;
+    VIZ[el.dataset.viz](el, n);
+  }
+
+  // ---------- navigation ----------
+  const slides = $$('.slide');
+  let cur = 0;
+  const frags = s => $$('.frag', s);
+  function show(i, revealAll = false) {
+    cur = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach((s, j) => s.classList.toggle('active', j === cur));
+    frags(slides[cur]).forEach(f => f.classList.toggle('shown', revealAll));
+    $('#counter').textContent = `${cur + 1} / ${slides.length}`;
+    $('#progress-bar').style.width = `${(cur + 1) / slides.length * 100}%`;
+    history.replaceState(null, '', `#${cur + 1}`);
+    slides[cur].scrollTop = 0;
+    // re-center tapes that were rendered while hidden
+    $$('.tape', slides[cur]).forEach(t => {
+      const r = $('.robot', t);
+      if (r) t.scrollLeft = Math.max(0, r.offsetLeft - t.clientWidth / 2);
+    });
+    fitCode(slides[cur]);
+    updateViz(slides[cur]);
+  }
+  function fitCode(slide) {
+    $$('pre.code', slide).forEach(pre => {
+      pre.style.fontSize = '';
+      let size = parseFloat(getComputedStyle(pre).fontSize);
+      while (pre.scrollWidth > pre.clientWidth && size > 9) {
+        size -= 0.5;
+        pre.style.fontSize = `${size}px`;
+      }
+    });
+  }
+  window.addEventListener('resize', () => fitCode(slides[cur]));
+  function next() {
+    const hidden = frags(slides[cur]).find(f => !f.classList.contains('shown'));
+    if (hidden) { hidden.classList.add('shown'); updateViz(slides[cur]); }
+    else if (cur < slides.length - 1) show(cur + 1);
+  }
+  function prev() {
+    const shown = frags(slides[cur]).filter(f => f.classList.contains('shown'));
+    if (shown.length) { shown[shown.length - 1].classList.remove('shown'); updateViz(slides[cur]); }
+    else if (cur > 0) show(cur - 1, true);
+  }
+  document.addEventListener('keydown', e => {
+    if (e.target.matches('input, textarea')) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); next(); }
+    else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); prev(); }
+    else if (e.key === 'Home') show(0);
+    else if (e.key === 'End') show(slides.length - 1, true);
+  });
+  $('#nav-next').addEventListener('click', next);
+  $('#nav-prev').addEventListener('click', prev);
+  const fromHash = parseInt(location.hash.slice(1), 10);
+  show(Number.isFinite(fromHash) ? fromHash - 1 : 0);
+})();
+</script>
+</body>
+</html>
