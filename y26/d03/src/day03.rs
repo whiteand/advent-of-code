@@ -15,7 +15,7 @@ pub fn count_squares<'a>(input: &str, pred: impl Fn(IVec2, IVec2) -> bool) -> us
 
     let trees = grid
         .entries_copy()
-        .flat_map(|x| (x.1 == b'#').then_some(x.0))
+        .flat_map(|(p, v)| (v == b'#').then(|| p))
         .collect::<Vec<_>>();
 
     trees
@@ -23,7 +23,7 @@ pub fn count_squares<'a>(input: &str, pred: impl Fn(IVec2, IVec2) -> bool) -> us
         .copied()
         .flat_map(|a| trees.iter().copied().map(move |b| [a, b]))
         .flat_map(|[a, b]| {
-            if !(a.x < b.x && a.y >= b.y && pred(a, b)) {
+            if a.x >= b.x || a.y < b.y || !pred(a, b) {
                 return None;
             }
             let c = (b - a).rotate(IVec2::Y) + b;

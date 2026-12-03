@@ -46,3 +46,23 @@ Timer precision: 41 ns
 y26d03    fastest       │ slowest       │ median        │ mean          │ samples │ iters
 ├─ part1  1.611 ms      │ 1.808 ms      │ 1.63 ms       │ 1.645 ms      │ 100     │ 100
 ╰─ part2  3.926 ms      │ 4.122 ms      │ 3.962 ms      │ 3.973 ms      │ 100     │ 100
+
+After switching negation:
+
+y26d03    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  1.614 ms      │ 7.261 ms      │ 1.623 ms      │ 1.716 ms      │ 200     │ 12800
+╰─ part2  3.898 ms      │ 4.336 ms      │ 3.914 ms      │ 3.923 ms      │ 200     │ 12800
+
+After then_some -> then
+
+Timer precision: 41 ns
+y26d03    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  1.609 ms      │ 1.914 ms      │ 1.623 ms      │ 1.631 ms      │ 1000    │ 1000
+╰─ part2  3.925 ms      │ 4.392 ms      │ 3.956 ms      │ 3.978 ms      │ 1000    │ 1000
+
+After rewrite with loops:
+
+Timer precision: 41 ns
+y26d03    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  1.61 ms       │ 1.788 ms      │ 1.626 ms      │ 1.631 ms      │ 1000    │ 1000
+╰─ part2  4.206 ms      │ 9.771 ms      │ 4.24 ms       │ 4.272 ms      │ 1000    │ 1000
