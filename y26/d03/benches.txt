@@ -11,3 +11,24 @@ Timer precision: 41 ns
 y26d03    fastest       │ slowest       │ median        │ mean          │ samples │ iters
 ├─ part1  5.718 ms      │ 6.296 ms      │ 5.908 ms      │ 5.93 ms       │ 100     │ 100
 ╰─ part2  18.12 ms      │ 20.76 ms      │ 19.25 ms      │ 19.25 ms      │ 100     │ 100
+
+After addition of pred parameter
+
+Timer precision: 41 ns
+y26d03    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  6.738 ms      │ 7.379 ms      │ 6.911 ms      │ 6.927 ms      │ 100     │ 100
+╰─ part2  18.83 ms      │ 35.42 ms      │ 20.51 ms      │ 20.69 ms      │ 100     │ 100
+
+After merging filters
+
+Timer precision: 41 ns
+y26d03    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  4.571 ms      │ 4.923 ms      │ 4.647 ms      │ 4.662 ms      │ 100     │ 100
+╰─ part2  20.73 ms      │ 24.28 ms      │ 22.48 ms      │ 22.59 ms      │ 100     │ 100
+
+After replacing hashset with grid access
+
+Timer precision: 41 ns
+y26d03    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  2.766 ms      │ 3.015 ms      │ 2.799 ms      │ 2.811 ms      │ 100     │ 100
+╰─ part2  6.09 ms       │ 6.425 ms      │ 6.162 ms      │ 6.179 ms      │ 100     │ 100

@@ -5,35 +5,40 @@ use itertools::Itertools;
 
 #[tracing::instrument(skip(file_content))]
 pub fn part1(file_content: &str) -> usize {
-    count_squares(file_content, false)
+    count_squares(file_content, |a, b| a.y == b.y)
 }
 
 #[tracing::instrument(skip(file_content))]
 pub fn part2(file_content: &str) -> usize {
-    count_squares(file_content, true)
+    count_squares(file_content, |_, _| true)
 }
 
-pub fn count_squares<'a>(input: &str, allow_rotated: bool) -> usize {
-    let trees = advent_utils::parse::ascii_grid(input)
+pub fn count_squares<'a>(input: &str, pred: impl Fn(IVec2, IVec2) -> bool) -> usize {
+    let grid = advent_utils::parse::ascii_grid(input);
+
+    let trees = grid
         .entries_copy()
         .flat_map(|x| (x.1 == b'#').then_some(x.0))
-        .collect::<HashSet<_>>();
+        .collect::<Vec<_>>();
 
     trees
         .iter()
         .array_combinations()
         .flat_map(|[&p1, &p2]| {
-            [[p1, p2], [p2, p1]]
-                .into_iter()
-                .filter(move |[a, b]| a.x < b.x && a.y >= b.y && (allow_rotated || a.y == b.y))
-                .flat_map(|[a, b]| {
-                    let c = (b - a).rotate(IVec2::Y) + b;
-                    trees.contains(&c).then(|| [a, b, c])
-                })
-                .flat_map(|[a, b, c]| {
-                    let d = (c - b).rotate(IVec2::Y) + c;
-                    trees.contains(&d).then(|| [a, b, c, d])
-                })
+            [[p1, p2], [p2, p1]].into_iter().flat_map(|[a, b]| {
+                if !(a.x < b.x && a.y >= b.y && pred(a, b)) {
+                    return None;
+                }
+                let c = (b - a).rotate(IVec2::Y) + b;
+                if !grid.get_copy(c).is_some_and(|x| x == b'#') {
+                    return None;
+                }
+                let d = (c - b).rotate(IVec2::Y) + c;
+                if !grid.get_copy(d).is_some_and(|x| x == b'#') {
+                    return None;
+                }
+                Some([a, b, c, d])
+            })
         })
         .count()
 }
