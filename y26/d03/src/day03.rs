@@ -1,7 +1,4 @@
-use std::collections::HashSet;
-
 use advent_utils::glam::IVec2;
-use itertools::Itertools;
 
 #[tracing::instrument(skip(file_content))]
 pub fn part1(file_content: &str) -> usize {
@@ -23,22 +20,21 @@ pub fn count_squares<'a>(input: &str, pred: impl Fn(IVec2, IVec2) -> bool) -> us
 
     trees
         .iter()
-        .array_combinations()
-        .flat_map(|[&p1, &p2]| {
-            [[p1, p2], [p2, p1]].into_iter().flat_map(|[a, b]| {
-                if !(a.x < b.x && a.y >= b.y && pred(a, b)) {
-                    return None;
-                }
-                let c = (b - a).rotate(IVec2::Y) + b;
-                if !grid.get_copy(c).is_some_and(|x| x == b'#') {
-                    return None;
-                }
-                let d = (c - b).rotate(IVec2::Y) + c;
-                if !grid.get_copy(d).is_some_and(|x| x == b'#') {
-                    return None;
-                }
-                Some([a, b, c, d])
-            })
+        .copied()
+        .flat_map(|a| trees.iter().copied().map(move |b| [a, b]))
+        .flat_map(|[a, b]| {
+            if !(a.x < b.x && a.y >= b.y && pred(a, b)) {
+                return None;
+            }
+            let c = (b - a).rotate(IVec2::Y) + b;
+            if !grid.contains_at(c, &b'#') {
+                return None;
+            }
+            let d = (c - b).rotate(IVec2::Y) + c;
+            if !grid.contains_at(d, &b'#') {
+                return None;
+            }
+            Some([a, b, c, d])
         })
         .count()
 }

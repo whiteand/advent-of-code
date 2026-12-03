@@ -462,6 +462,13 @@ impl<T> Grid<T> {
         self.get(pos).copied()
     }
 
+    pub fn contains_at(&self, pos: IVec2, value: &T) -> bool
+    where
+        T: PartialEq,
+    {
+        self.get(pos).is_some_and(|x| x == value)
+    }
+
     pub fn get_at(&self, row: usize, col: usize) -> Option<&T> {
         self.row(row).and_then(|r| r.get(col))
     }
