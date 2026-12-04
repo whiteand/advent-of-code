@@ -60,3 +60,45 @@ Timer precision: 41 ns
 y26d04    fastest       │ slowest       │ median        │ mean          │ samples │ iters
 ├─ part1  111.6 µs      │ 202 µs        │ 114.6 µs      │ 117.6 µs      │ 100     │ 100
 ╰─ part2  76.62 µs      │ 157 µs        │ 78.72 µs      │ 83.35 µs      │ 100     │ 100
+
+After addition of .all
+
+Timer precision: 41 ns
+y26d04    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  109.7 µs      │ 175.8 µs      │ 115.8 µs      │ 119.1 µs      │ 100     │ 100
+╰─ part2  63.08 µs      │ 147.8 µs      │ 65.37 µs      │ 67.8 µs       │ 100     │ 100
+
+After addition of .find
+
+Timer precision: 41 ns
+y26d04    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  110.7 µs      │ 170.6 µs      │ 114.9 µs      │ 117.1 µs      │ 100     │ 100
+╰─ part2  65.08 µs      │ 99.87 µs      │ 65.74 µs      │ 69.83 µs      │ 100     │ 100
+
+After step by:
+
+Timer precision: 41 ns
+y26d04    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  129.6 µs      │ 201.9 µs      │ 145.9 µs      │ 144.1 µs      │ 100     │ 100
+╰─ part2  71.91 µs      │ 165.2 µs      │ 73.35 µs      │ 77.2 µs       │ 100     │ 100
+
+After inlining resolve
+
+Timer precision: 41 ns
+y26d04    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  98.83 µs      │ 146 µs        │ 102.7 µs      │ 105.5 µs      │ 100     │ 100
+╰─ part2  63.2 µs       │ 85.79 µs      │ 63.64 µs      │ 65.31 µs      │ 100     │ 100
+
+After removing array usage for concat:
+
+Timer precision: 41 ns
+y26d04    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  138.2 µs      │ 249.2 µs      │ 142.8 µs      │ 144.6 µs      │ 100     │ 100
+╰─ part2  103.3 µs      │ 179.5 µs      │ 109.4 µs      │ 114.3 µs      │ 100     │ 100
+
+After usage slice.step-by
+
+Timer precision: 41 ns
+y26d04    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  134.8 µs      │ 320 µs        │ 140.1 µs      │ 141.9 µs      │ 16000   │ 16000
+╰─ part2  94.08 µs      │ 270.4 µs      │ 99.12 µs      │ 100.2 µs      │ 16000   │ 16000
