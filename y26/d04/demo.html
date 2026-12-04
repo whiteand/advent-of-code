@@ -170,6 +170,9 @@
 
   html.hide-model #explorer { display: none; }
 
+  html:not(.show-slots) .slot-panel { display: none; }
+  html:not(.show-slots) .stage-grid { grid-template-columns: 1fr; }
+
   .toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -320,16 +323,25 @@
     line-height: 1;
   }
 
-  .k-control {
+  .k-control,
+  .print-speed {
     display: grid;
     gap: 0.35rem;
   }
 
-  .k-control .row {
+  .k-control .row,
+  .print-speed .row {
     display: flex;
     align-items: center;
     gap: 0.65rem;
     flex-wrap: wrap;
+  }
+
+  .print-speed .speed-value {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    color: var(--steel);
+    min-width: 4.5rem;
   }
 
   input[type="range"] {
@@ -451,13 +463,60 @@
     min-width: 0;
   }
 
-  .barcode-row,
-  .print-stream {
+  .barcode-row {
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: var(--cell-w);
     gap: 0.4rem;
     width: max-content;
+  }
+
+  .print-svg {
+    display: block;
+    height: 4.2rem;
+    overflow: visible;
+    font-family: var(--font-mono);
+  }
+
+  .print-svg .print-cell {
+    stroke: rgba(0, 0, 0, 0.1);
+    stroke-width: 1;
+  }
+
+  .print-svg .print-cell-label {
+    font-weight: 800;
+    font-size: 14px;
+    pointer-events: none;
+  }
+
+  .print-svg .print-head {
+    fill: #2c4a5e;
+    stroke: #1a2430;
+    stroke-width: 1;
+  }
+
+  .print-svg .print-head-nib {
+    fill: #f7f9fb;
+  }
+
+  .print-svg .print-cloud {
+    pointer-events: none;
+  }
+
+  .print-svg .print-cloud-bg {
+    fill: #fff;
+    stroke: var(--bad-ink);
+    stroke-width: 2;
+  }
+
+  .print-svg .print-cloud-q {
+    fill: var(--bad-ink);
+    font-weight: 900;
+    font-size: 16px;
+  }
+
+  .print-svg .print-salute {
+    pointer-events: none;
   }
 
   .stage-program {
@@ -639,18 +698,6 @@
   .program .inst.conflict-slot {
     border-color: var(--bad-ink);
     border-style: dashed;
-  }
-
-  .print-stream .tick {
-    width: var(--cell-w);
-    height: 1.9rem;
-    font-size: 0.95rem;
-    font-family: var(--font-mono);
-    font-weight: 700;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #fff;
   }
 
   /* Усі класи одночасно: один слот = один компактний рядок; висота панелі обмежена */
@@ -869,20 +916,226 @@
     user-select: none;
   }
 
+  .min-k-plain {
+    font-family: var(--font-mono);
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--steel);
+    margin-left: 0.35rem;
+    white-space: nowrap;
+  }
+
+  .min-k-plain strong {
+    font-size: 1.15rem;
+    color: var(--rust);
+  }
+
+  .algo-wrap {
+    display: grid;
+    gap: 0;
+    background: #1a2430;
+    border: 1px solid #2a3848;
+    border-radius: 0.35rem;
+    overflow: hidden;
+  }
+
+  .algo-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem 1rem;
+    padding: 0.55rem 0.85rem;
+    background: #141c26;
+    border-bottom: 1px solid #2a3848;
+    color: #9aadb8;
+    font-size: 0.82rem;
+  }
+
+  .algo-toolbar label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin: 0;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    font-weight: 650;
+    color: #7f92a3;
+  }
+
+  .algo-step-h {
+    width: min(16rem, 42vw);
+    height: 0.35rem;
+    margin: 0;
+    accent-color: #f0b35a;
+    cursor: pointer;
+  }
+
+  .algo-step-label {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    color: #f0b35a;
+    min-width: 3.5rem;
+  }
+
+  .algo-shell {
+    display: grid;
+    grid-template-columns: 1.75rem minmax(0, 1fr);
+    gap: 0;
+    align-items: stretch;
+  }
+
+  .algo-rail {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0.55rem 0;
+    background: #141c26;
+    border-right: 1px solid #2a3848;
+    user-select: none;
+  }
+
+  .algo-rail-track {
+    position: absolute;
+    top: 0.7rem;
+    bottom: 0.7rem;
+    left: 50%;
+    width: 2px;
+    transform: translateX(-50%);
+    background: #2f3f50;
+    border-radius: 1px;
+    pointer-events: none;
+  }
+
+  .algo-rail-fill {
+    position: absolute;
+    top: 0.7rem;
+    left: 50%;
+    width: 2px;
+    transform: translateX(-50%);
+    background: #f0b35a;
+    border-radius: 1px;
+    pointer-events: none;
+  }
+
+  .algo-rail-dot {
+    position: relative;
+    z-index: 1;
+    flex: 1 1 0;
+    width: 100%;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .algo-rail-dot::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #3a4b5c;
+    box-shadow: 0 0 0 2px #141c26;
+    transition: background 0.12s ease, transform 0.12s ease;
+  }
+
+  .algo-rail-dot.done::after { background: #c9a86a; }
+  .algo-rail-dot.live::after {
+    background: #f0b35a;
+    transform: scale(1.35);
+    box-shadow: 0 0 0 2px #141c26, 0 0 0 4px rgba(240, 179, 90, 0.28);
+  }
+
   .algo {
     font-family: var(--font-mono);
-    font-size: 1.05rem;
-    background: #1a2430;
+    font-size: 0.98rem;
+    background: transparent;
     color: #d7e2ec;
-    padding: 1rem 1.1rem;
+    padding: 0.45rem 0.35rem 0.55rem 0;
     overflow-x: auto;
-    line-height: 1.55;
     margin: 0;
+    line-height: 1.45;
   }
+
+  .algo .algo-line {
+    display: grid;
+    grid-template-columns: minmax(14rem, max-content) minmax(0, 1fr);
+    gap: 0.65rem;
+    align-items: baseline;
+    padding: 0.14rem 0.7rem 0.14rem 0.55rem;
+    border-left: 2px solid transparent;
+    opacity: 0.38;
+    cursor: pointer;
+    transition: opacity 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+  }
+
+  .algo .algo-line.done { opacity: 0.92; }
+  .algo .algo-line.live {
+    opacity: 1;
+    background: rgba(240, 179, 90, 0.1);
+    border-left-color: #f0b35a;
+  }
+
+  .algo .algo-code {
+    white-space: pre;
+    color: #d7e2ec;
+  }
+
+  .algo .algo-note {
+    font-size: 0.86em;
+    color: #7f92a3;
+    white-space: normal;
+    min-width: 0;
+  }
+
+  .algo .algo-note[hidden] { display: none !important; }
 
   .algo .hl { color: #f0b35a; }
   .algo .cm { color: #7f92a3; }
-  .algo .live { background: rgba(240,179,90,0.18); outline: 1px solid rgba(240,179,90,0.45); }
+
+  .algo-pos-row {
+    display: none;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: 0.55rem;
+    margin: 0.15rem 0 0.35rem 1.5rem;
+    padding: 0.35rem 0.55rem;
+    width: fit-content;
+    max-width: 100%;
+    background: #141c26;
+    border: 1px solid #2a3848;
+    border-radius: 0.3rem;
+    color: #9aadb8;
+    font-size: 0.82rem;
+  }
+
+  .algo-line.done .algo-pos-row,
+  .algo-line.live .algo-pos-row {
+    display: inline-flex;
+  }
+
+  .algo-pos-row strong {
+    font-family: var(--font-mono);
+    color: #f0b35a;
+    font-weight: 700;
+  }
+
+  .algo-pos {
+    width: 8.5rem;
+    height: 0.35rem;
+    margin: 0;
+    accent-color: #f0b35a;
+    cursor: pointer;
+  }
+
+  .algo-pos-meta {
+    font-family: var(--font-mono);
+    color: #c5d0da;
+    font-weight: 600;
+    white-space: nowrap;
+  }
 
   footer.note {
     margin-top: 1rem;
@@ -904,9 +1157,10 @@
         <p class="lede">Принтер повторює програму кольорів. Яка найкоротша програма узгоджується з відомими літерами?</p>
       </div>
       <div class="mode-controls">
-        <span class="cheatsheet"><kbd>←</kbd>/<kbd>→</kbd> k · <kbd>,</kbd>/<kbd>.</kbd> слот · <kbd>M</kbd> перебір · <kbd>P</kbd> модель · <kbd>T</kbd> розповідь · <kbd>N</kbd> нотатки · <kbd>C</kbd> код · <kbd>A</kbd> відповіді</span>
+        <span class="cheatsheet"><kbd>←</kbd>/<kbd>→</kbd> k · <kbd>J</kbd>/<kbd>K</kbd> рядок коду · <kbd>,</kbd>/<kbd>.</kbd> pos · <kbd>M</kbd> перебір · <kbd>P</kbd> модель · <kbd>S</kbd> слоти · <kbd>T</kbd> розповідь · <kbd>N</kbd> нотатки · <kbd>C</kbd> код · <kbd>A</kbd> відповіді</span>
         <button type="button" class="ghost" id="toggleTalk" aria-pressed="true">Режим розповіді</button>
         <button type="button" class="ghost" id="toggleModel" aria-pressed="true">Модель</button>
+        <button type="button" class="ghost" id="toggleSlots" aria-pressed="false">Слоти</button>
         <button type="button" class="ghost" id="toggleNotes" aria-pressed="false">Нотатки</button>
         <button type="button" class="ghost" id="toggleParts" aria-pressed="false">Частини 1–2</button>
         <button type="button" class="ghost" id="toggleCode" aria-pressed="false">Код</button>
@@ -952,12 +1206,23 @@
               <button type="button" id="kDec" aria-label="Зменшити k">−</button>
               <button type="button" id="kInc" aria-label="Збільшити k">+</button>
             </div>
-            <input id="kRange" type="range" min="1" max="10" value="2" />
-            <span class="k-value" id="kValue">2</span>
+            <input id="kRange" type="range" min="1" max="10" value="1" />
+            <span class="k-value" id="kValue">1</span>
             <span class="status" id="kStatus"><span class="mark">?</span><span class="txt"></span></span>
+            <span class="min-k-plain" id="minKPlain" title="Найкоротша валідна довжина програми">мін. k = <strong id="minKValue">—</strong></span>
           </div>
         </div>
         <button type="button" class="primary" id="findMin" title="Анімований перебір k = 1…n">Перебір → мін. k</button>
+        <div class="print-speed">
+          <label class="field" for="printSpeed">Швидкість машинки</label>
+          <div class="row">
+            <span aria-hidden="true">повільно</span>
+            <input id="printSpeed" type="range" min="1" max="10" step="1" value="5"
+              title="Швидкість друку" />
+            <span aria-hidden="true">швидко</span>
+            <span class="speed-value" id="printSpeedLabel">0.50 с/кліт</span>
+          </div>
+        </div>
       </div>
 
       <div class="stage-grid">
@@ -980,7 +1245,7 @@
             <div class="stage-row stage-print">
               <div class="stage-label">Друк<small>результат</small></div>
               <div class="ribbon-scroll" id="printScroll">
-                <div class="print-stream" id="printStream"></div>
+                <svg class="print-svg" id="printSvg" aria-label="Друк програми"></svg>
               </div>
             </div>
           </div>
@@ -998,9 +1263,9 @@
           </div>
         </div>
 
-        <aside class="slot-panel">
+        <aside class="slot-panel" id="slotPanel">
           <div class="slot-panel-head">
-            <h3>Слоти за mod k</h3>
+            <h3>Слоти залишків</h3>
             <div class="slot-nav">
               <button type="button" id="slotPrev" aria-label="Попередній слот">‹</button>
               <button type="button" id="slotNext" aria-label="Наступний слот">›</button>
@@ -1056,22 +1321,26 @@
 
     <section class="panel panel-secondary" id="codePanel">
       <h2>Код · get_min_program_length</h2>
-      <p class="hint">Підсвічений <code>len</code> — це поточне k у моделі вище.</p>
-<pre class="algo" id="algoBlock"><span class="cm">// day04.rs</span>
-(1..=barcode.len())
-  .find(|<span class="hl" id="algoLen">&amp;len</span>| {
-    (0..len).all(|pos| {
-      barcode[pos..]
-        .iter()
-        .step_by(len)
-        .filter(|x| **x != b'?')
-        .dedup()
-        .take(2)
-        .count()
-        <= 1
-    })
-  })
-</pre>
+      <p class="hint">
+        Крок виконання — рейка зліва або слайдер зверху.
+        Пройдені рядки справа отримують коментар із живим значенням (штрихкод + k; усередині циклу — <code>pos</code>).
+      </p>
+      <div class="algo-wrap">
+        <div class="algo-toolbar">
+          <label for="algoStep">Крок
+            <input id="algoStep" class="algo-step-h" type="range" min="0" max="12" value="0"
+              aria-label="Крок виконання коду" />
+            <span class="algo-step-label" id="algoStepLabel">0</span>
+          </label>
+        </div>
+        <div class="algo-shell">
+          <div class="algo-rail" id="algoRail" aria-hidden="true">
+            <div class="algo-rail-track"></div>
+            <div class="algo-rail-fill" id="algoRailFill"></div>
+          </div>
+          <div class="algo" id="algoBlock" role="group" aria-label="Кроки get_min_program_length"></div>
+        </div>
+      </div>
     </section>
 
     <footer class="note">
@@ -1180,19 +1449,308 @@ const el = {
   kRange: document.getElementById("kRange"),
   kValue: document.getElementById("kValue"),
   kStatus: document.getElementById("kStatus"),
+  minKValue: document.getElementById("minKValue"),
   cells: document.getElementById("barcodeCells"),
   program: document.getElementById("programView"),
   slotSvg: document.getElementById("slotSvg"),
-  stream: document.getElementById("printStream"),
+  printSvg: document.getElementById("printSvg"),
+  printSpeed: document.getElementById("printSpeed"),
+  printSpeedLabel: document.getElementById("printSpeedLabel"),
   findMin: document.getElementById("findMin"),
   lineList: document.getElementById("lineList"),
   part1: document.getElementById("part1Total"),
   part2: document.getElementById("part2Total"),
   combined: document.getElementById("combinedPreview"),
-  algoLen: document.getElementById("algoLen"),
+  algoBlock: document.getElementById("algoBlock"),
+  algoStep: document.getElementById("algoStep"),
+  algoStepLabel: document.getElementById("algoStepLabel"),
+  algoRail: document.getElementById("algoRail"),
+  algoRailFill: document.getElementById("algoRailFill"),
 };
 
-let currentK = 2;
+let algoStep = 0;
+
+function fmtBytes(arr) {
+  if (!arr.length) return "∅";
+  return arr.map((b) => (b === 63 ? "?" : String.fromCharCode(b))).join("");
+}
+
+function dedupConsecutive(arr) {
+  const out = [];
+  for (const x of arr) {
+    if (!out.length || out[out.length - 1] !== x) out.push(x);
+  }
+  return out;
+}
+
+function algoEval(barcode, k, pos) {
+  const n = barcode.length;
+  const bytes = [...barcode].map((ch) => ch.charCodeAt(0));
+  const s = n && k ? ((pos % k) + k) % k : 0;
+  const stepped = [];
+  for (let i = s; i < n; i += k) stepped.push(bytes[i]);
+  const known = stepped.filter((x) => x !== 63);
+  const deduped = dedupConsecutive(known);
+  const taken = deduped.slice(0, 2);
+  const count = taken.length;
+  const slotOk = count <= 1;
+  let allOk = k >= 1 && n > 0;
+  if (allOk) {
+    for (let p = 0; p < k; p++) {
+      const kn = [];
+      for (let i = p; i < n; i += k) {
+        if (bytes[i] !== 63) kn.push(bytes[i]);
+      }
+      if (dedupConsecutive(kn).slice(0, 2).length > 1) {
+        allOk = false;
+        break;
+      }
+    }
+  } else {
+    allOk = false;
+  }
+  return {
+    n,
+    k,
+    s,
+    range: n ? `1..=${n}` : "1..=0",
+    slice: n ? fmtBytes(bytes.slice(s)) : "∅",
+    stepped: fmtBytes(stepped),
+    known: fmtBytes(known),
+    deduped: fmtBytes(deduped),
+    taken: fmtBytes(taken),
+    count,
+    slotOk,
+    allOk,
+    find: allOk ? `Some(${k})` : "None (на цьому k)",
+  };
+}
+
+const ALGO_LINES = [
+  {
+    html: `<span class="cm">// day04.rs · get_min_program_length</span>`,
+    note: () => null,
+  },
+  {
+    html: `(1..=barcode.len())`,
+    note: (e) => `→ ${e.range}`,
+  },
+  {
+    html: `  .find(|<span class="hl">&amp;len</span>| {`,
+    note: (e) => `len пробігає діапазон; у моделі зараз len = k = ${e.k}`,
+  },
+  {
+    html: `    (0..len).all(|<span class="hl">pos</span>| {`,
+    note: (e) => `усі pos ∈ 0..${e.k}; зараз дивимось pos = ${e.s}`,
+    posControl: true,
+  },
+  {
+    html: `      barcode[pos..]`,
+    note: (e) => `→ b"${e.slice}"`,
+    posBody: "start",
+  },
+  {
+    html: `        .iter()`,
+    note: () => `→ Iter<u8>`,
+    posBody: true,
+  },
+  {
+    html: `        .step_by(len)`,
+    note: (e) => `слот ${e.s}: [${e.stepped}]`,
+    posBody: true,
+  },
+  {
+    html: `        .filter(|x| **x != b'?')`,
+    note: (e) => `відомі: [${e.known}]`,
+    posBody: true,
+  },
+  {
+    html: `        .dedup()`,
+    note: (e) => `після dedup: [${e.deduped}]`,
+    posBody: true,
+  },
+  {
+    html: `        .take(2)`,
+    note: (e) => `перші ≤2: [${e.taken}]`,
+    posBody: true,
+  },
+  {
+    html: `        .count()`,
+    note: (e) => `→ ${e.count}`,
+    posBody: true,
+  },
+  {
+    html: `        &lt;= 1`,
+    note: (e) => `→ ${e.slotOk} (слот ${e.s} ${e.slotOk ? "ок" : "конфлікт"})`,
+    posBody: "end",
+  },
+  {
+    html: `    })`,
+    note: (e) => `.all → ${e.allOk}`,
+  },
+  {
+    html: `  })`,
+    note: (e) => `.find → ${e.find}`,
+  },
+];
+
+const ALGO_POS_BODY_START = ALGO_LINES.findIndex((l) => l.posBody === "start");
+const ALGO_POS_BODY_END = ALGO_LINES.findIndex((l) => l.posBody === "end");
+
+function setAlgoStep(step, { sync = true } = {}) {
+  algoStep = Math.min(ALGO_LINES.length - 1, Math.max(0, Number(step) || 0));
+  if (el.algoStep) el.algoStep.value = String(algoStep);
+  if (el.algoStepLabel) {
+    el.algoStepLabel.textContent = `${algoStep} / ${ALGO_LINES.length - 1}`;
+  }
+  if (sync) syncAlgoWalk(sanitize(el.input.value), Number(el.kRange.value) || 1);
+}
+
+function nudgeAlgoStep(delta) {
+  const k = Number(el.kRange.value) || 1;
+  const pos = k > 0 ? ((focusSlot % k) + k) % k : 0;
+
+  // На рядку валідації pos: J/K спочатку гортають pos, рядок коду не змінюється
+  if (algoStep === ALGO_POS_BODY_END && k > 1) {
+    if (delta > 0 && pos < k - 1) {
+      setFocusSlot(pos + 1);
+      return;
+    }
+    if (delta < 0 && pos > 0) {
+      setFocusSlot(pos - 1);
+      return;
+    }
+  }
+
+  setAlgoStep(algoStep + delta);
+}
+
+function buildAlgoBlock() {
+  if (!el.algoBlock) return;
+  el.algoBlock.innerHTML = ALGO_LINES.map((line, i) => {
+    const pos = line.posControl
+      ? `<span class="algo-pos-row">
+          <strong>pos</strong>
+          <input type="range" class="algo-pos" id="algoPos" min="0" max="0" value="0" aria-label="pos від 0 до len-1" />
+          <span class="algo-pos-meta" id="algoPosMeta"></span>
+        </span>`
+      : "";
+    return `<div class="algo-line" data-step="${i}" role="button" tabindex="0" title="Перейти до кроку ${i}">
+      <span class="algo-code">${line.html}</span>
+      <span class="algo-note cm" hidden></span>
+      ${pos}
+    </div>`;
+  }).join("");
+
+  el.algoBlock.querySelectorAll(".algo-line").forEach((row) => {
+    row.addEventListener("click", (e) => {
+      if (e.target.closest("input,button,a,label")) return;
+      setAlgoStep(row.dataset.step);
+    });
+    row.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        setAlgoStep(row.dataset.step);
+      }
+    });
+  });
+
+  if (el.algoRail) {
+    el.algoRail.querySelectorAll(".algo-rail-dot").forEach((n) => n.remove());
+    ALGO_LINES.forEach((_, i) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "algo-rail-dot";
+      btn.dataset.step = String(i);
+      btn.title = `Крок ${i}`;
+      btn.setAttribute("aria-label", `Перейти до кроку ${i}`);
+      btn.addEventListener("click", () => setAlgoStep(i));
+      el.algoRail.appendChild(btn);
+    });
+  }
+
+  if (el.algoStep) {
+    el.algoStep.max = String(ALGO_LINES.length - 1);
+    el.algoStep.value = String(algoStep);
+  }
+
+  const posSlider = document.getElementById("algoPos");
+  if (posSlider && !posSlider.dataset.bound) {
+    posSlider.dataset.bound = "1";
+    posSlider.addEventListener("input", () => {
+      setFocusSlot(Number(posSlider.value) || 0);
+    });
+  }
+}
+
+function syncAlgoPosSlider(k, pos) {
+  const posSlider = document.getElementById("algoPos");
+  const posMeta = document.getElementById("algoPosMeta");
+  if (!posSlider) return;
+  const len = Math.max(0, k | 0);
+  const max = Math.max(0, len - 1);
+  posSlider.min = "0";
+  posSlider.max = String(max);
+  const v = Math.min(max, Math.max(0, pos | 0));
+  posSlider.value = String(v);
+  posSlider.disabled = len <= 0;
+  if (posMeta) {
+    posMeta.textContent = len > 0 ? `${v} ∈ 0..${len}  ·  len=${len}` : `len=0`;
+  }
+}
+
+function syncAlgoWalk(barcode, k) {
+  if (!el.algoBlock) return;
+  if (el.algoStep) algoStep = Number(el.algoStep.value) || 0;
+  algoStep = Math.min(ALGO_LINES.length - 1, Math.max(0, algoStep));
+  if (el.algoStep) el.algoStep.value = String(algoStep);
+  if (el.algoStepLabel) {
+    el.algoStepLabel.textContent = `${algoStep} / ${ALGO_LINES.length - 1}`;
+  }
+
+  const pos = k > 0 ? ((focusSlot % k) + k) % k : 0;
+  syncAlgoPosSlider(k, pos);
+  const ev = algoEval(barcode, k, pos);
+  const rows = [...el.algoBlock.querySelectorAll(".algo-line")];
+  rows.forEach((row) => {
+    const i = Number(row.dataset.step);
+    const noteEl = row.querySelector(".algo-note");
+    const done = i <= algoStep;
+    const live = i === algoStep;
+    row.classList.toggle("done", done);
+    row.classList.toggle("live", live);
+    if (!noteEl) return;
+    if (!done || i === 0) {
+      noteEl.hidden = true;
+      noteEl.textContent = "";
+      return;
+    }
+    const text = ALGO_LINES[i].note(ev);
+    if (!text) {
+      noteEl.hidden = true;
+      noteEl.textContent = "";
+      return;
+    }
+    noteEl.hidden = false;
+    noteEl.textContent = `/* ${text} */`;
+  });
+
+  if (el.algoRail) {
+    [...el.algoRail.querySelectorAll(".algo-rail-dot")].forEach((dot) => {
+      const i = Number(dot.dataset.step);
+      dot.classList.toggle("done", i <= algoStep);
+      dot.classList.toggle("live", i === algoStep);
+    });
+  }
+  if (el.algoRailFill && rows.length > 1) {
+    const t = algoStep / (rows.length - 1);
+    el.algoRailFill.style.height = `calc((100% - 1.4rem) * ${t})`;
+  } else if (el.algoRailFill) {
+    el.algoRailFill.style.height = "0px";
+  }
+}
+
+let currentK = 1;
 let currentCorpus = "story";
 let combinedBarcode = "";
 let focusSlot = 0; // один розкритий клас лишку
@@ -1210,9 +1768,14 @@ PRESETS.forEach((p) => {
   const b = document.createElement("button");
   b.type = "button";
   b.textContent = p.label;
-  b.addEventListener("click", () => setBarcode(p.value, { preferConflict: true, entrance: true }));
+  b.addEventListener("click", () => setBarcode(p.value, { entrance: true }));
   el.presets.appendChild(b);
 });
+
+buildAlgoBlock();
+if (el.algoStep) {
+  el.algoStep.addEventListener("input", () => setAlgoStep(el.algoStep.value));
+}
 
 function tween(targets, vars) {
   if (!hasGsap || reduceMotion()) {
@@ -1253,7 +1816,8 @@ function setBarcode(raw, opts = {}) {
   el.kRange.max = Math.max(1, barcode.length || 1);
   if (opts.preferConflict) currentK = conflictK(barcode) || 1;
   else if (opts.snapMin) currentK = minK(barcode) || 1;
-  else currentK = Math.min(Math.max(1, currentK), Math.max(1, barcode.length || 1));
+  else if (opts.keepK) currentK = Math.min(Math.max(1, currentK), Math.max(1, barcode.length || 1));
+  else currentK = 1; // дефолтне k
   el.kRange.value = currentK;
   render({ entrance: Boolean(opts.entrance) });
 }
@@ -1306,10 +1870,6 @@ function setStatus(valid, isMinimal) {
 
 function setKValue(k) {
   el.kValue.textContent = String(k);
-  if (el.algoLen) {
-    el.algoLen.textContent = `&len /* k=${k} */`;
-    el.algoLen.classList.add("live");
-  }
   if (lastKShown === k || !hasGsap || reduceMotion() || firstRender || scrubbing) {
     lastKShown = k;
     return;
@@ -2057,36 +2617,380 @@ function tickStyle(ch) {
   return { backgroundColor: HEX[ch], color: ch === "y" ? "#2a2200" : "#fff", text: ch };
 }
 
-function syncStream(barcode, prog, conflict, k, forceEntrance) {
-  const fill = prog.map((c) => c || "·");
-  const n = barcode.length;
-  const sameLen = el.stream.children.length === n;
+const PRINT = { CELL: 49.6, GAP: 6.4, H: 30.4, Y: 18, HEAD_W: 12 };
+const PRINT_DUR = {
+  baseCell: 0.5, // еталон: швидкість 5 → 0.5 с/кліт
+  headEase: "power1.inOut",
+  cloud: 0.32,
+  salute: 0.55,
+};
+let printAnimToken = 0;
+let lastPrintKey = "";
+let printTl = null;
+let printTlRefSec = PRINT_DUR.baseCell; // printCellSec на старті поточного tl
+let printHeadAt = 0; // поточна позиція головки (індекс клітинки)
+let printHasInk = false; // чи є що зтирати (машинка персистентна між задачами)
+let printCellSec = PRINT_DUR.baseCell;
 
-  if (!sameLen || forceEntrance) {
-    el.stream.innerHTML = "";
-    [...barcode].forEach((_, i) => {
-      const tick = document.createElement("div");
-      tick.className = "tick";
-      const st = tickStyle(fill[i % k]);
-      tick.textContent = st.text;
-      tick.style.backgroundColor = st.backgroundColor;
-      tick.style.color = st.color;
-      el.stream.appendChild(tick);
-    });
-    if (forceEntrance && !scrubbing) animateIn(el.stream.children);
+function clampPrintSpeed(speed) {
+  return Math.min(10, Math.max(1, Math.round(Number(speed) || 5)));
+}
+
+function printSpeedToSec(speed) {
+  return (PRINT_DUR.baseCell * 5) / clampPrintSpeed(speed); // 1→2.5с … 5→0.5с … 10→0.25с
+}
+
+function readPrintSpeedFromQuery() {
+  const raw = new URLSearchParams(location.search).get("speed");
+  if (raw == null || raw === "") return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? clampPrintSpeed(n) : null;
+}
+
+function writePrintSpeedToQuery(speed) {
+  const url = new URL(location.href);
+  url.searchParams.set("speed", String(clampPrintSpeed(speed)));
+  history.replaceState(null, "", url);
+}
+
+/** Зтирання: вдвічі швидше за друк, але в межах 200–400 мс на клітинку */
+function wipeCellSec(printSec = printCellSec) {
+  return Math.min(0.4, Math.max(0.2, printSec / 2));
+}
+
+function syncPrintSpeedUI({ persist = true } = {}) {
+  const speed = clampPrintSpeed(el.printSpeed?.value);
+  if (el.printSpeed) el.printSpeed.value = String(speed);
+  printCellSec = printSpeedToSec(speed);
+  if (el.printSpeedLabel) {
+    el.printSpeedLabel.textContent = `${printCellSec.toFixed(2)} с/кліт`;
+  }
+  if (printTl) printTl.timeScale(printTlRefSec / Math.max(0.05, printCellSec));
+  if (persist) writePrintSpeedToQuery(speed);
+}
+
+function printCellX(i) {
+  return i * (PRINT.CELL + PRINT.GAP);
+}
+
+function printHeadX(i) {
+  return printCellX(i) + (PRINT.CELL - PRINT.HEAD_W) / 2;
+}
+
+function conflictPair(barcode, k, slot) {
+  const seen = [];
+  for (let i = slot; i < barcode.length; i += k) {
+    const ch = barcode[i];
+    if (ch !== "?" && !seen.includes(ch)) seen.push(ch);
+  }
+  return seen.slice(0, 2);
+}
+
+/** Індекс, де конфлікт уперше зʼявляється (друга відмінна літера в класі), не перша клітинка слота. */
+function firstConflictIndex(barcode, k) {
+  const known = Array(k).fill(null);
+  for (let i = 0; i < barcode.length; i++) {
+    const ch = barcode[i];
+    if (ch === "?") continue;
+    const s = i % k;
+    if (known[s] == null) known[s] = ch;
+    else if (known[s] !== ch) return i;
+  }
+  return -1;
+}
+
+function sizePrintSvg(svg, n) {
+  const w = Math.max(n ? printCellX(n) - PRINT.GAP + 8 : PRINT.CELL, PRINT.CELL);
+  const h = 72;
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  svg.setAttribute("width", String(w));
+  svg.style.width = `${w}px`;
+  return w;
+}
+
+function ensurePrintSvg(n) {
+  const svg = el.printSvg;
+  if (!svg) return null;
+  const w = sizePrintSvg(svg, n);
+
+  let cells = svg.querySelector("#printCells");
+  let head = svg.querySelector("#printHead");
+  let fx = svg.querySelector("#printFx");
+  if (!cells) {
+    svg.innerHTML = "";
+    cells = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    cells.setAttribute("id", "printCells");
+    fx = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    fx.setAttribute("id", "printFx");
+    head = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    head.setAttribute("id", "printHead");
+    head.innerHTML = `<rect class="print-head" x="0" y="0" width="${PRINT.HEAD_W}" height="14" rx="2"/><rect class="print-head-nib" x="3" y="14" width="6" height="5"/>`;
+    svg.append(cells, fx, head);
+  }
+  return { svg, cells, head, fx, w, h: 72 };
+}
+
+function blankPrintStyle() {
+  return { backgroundColor: "#ffffff", color: "#ffffff", text: "" };
+}
+
+function setPrintCell(g, i, st) {
+  const rect = g.querySelector("rect");
+  const text = g.querySelector("text");
+  g.setAttribute("transform", `translate(${printCellX(i)}, ${PRINT.Y})`);
+  rect.setAttribute("fill", st.backgroundColor);
+  text.setAttribute("x", PRINT.CELL / 2);
+  text.setAttribute("y", PRINT.H / 2 + 5);
+  text.setAttribute("fill", st.color);
+  text.textContent = st.text;
+}
+
+function setPrintHead(head, i, opacity = 1) {
+  if (!head) return;
+  setMany(head, { x: printHeadX(Math.max(0, i)), y: 0, opacity });
+}
+
+function clearPrintFx(fx) {
+  if (fx) fx.innerHTML = "";
+}
+
+function buildConflictCloud(fx, i, pair) {
+  clearPrintFx(fx);
+  const cx = printCellX(i) + PRINT.CELL / 2;
+  const cy = PRINT.Y - 2;
+  const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+  g.setAttribute("class", "print-cloud");
+  g.setAttribute("transform", `translate(${cx}, ${cy})`);
+  const a = pair[0] || "?";
+  const b = pair[1] || "?";
+  g.innerHTML = `
+    <ellipse class="print-cloud-bg" cx="0" cy="-16" rx="28" ry="16"/>
+    <circle cx="-22" cy="-6" r="6" fill="#fff" stroke="var(--bad-ink)" stroke-width="2"/>
+    <circle cx="22" cy="-6" r="6" fill="#fff" stroke="var(--bad-ink)" stroke-width="2"/>
+    <text class="print-cloud-q" text-anchor="middle" x="0" y="-11">?</text>
+    <rect x="-34" y="-8" width="12" height="12" rx="2" fill="${HEX[a] || HEX.free}"/>
+    <rect x="22" y="-8" width="12" height="12" rx="2" fill="${HEX[b] || HEX.free}"/>
+  `;
+  fx.appendChild(g);
+  return g;
+}
+
+function buildSalute(fx, i) {
+  clearPrintFx(fx);
+  const cx = printCellX(i) + PRINT.CELL / 2;
+  const cy = PRINT.Y + 4;
+  const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+  g.setAttribute("class", "print-salute");
+  g.setAttribute("transform", `translate(${cx}, ${cy})`);
+  const sparks = [
+    [0, -18, "#c45c26"], [-12, -10, "#3a9b5c"], [12, -10, "#3a6ea5"],
+    [-8, -22, "#c9a000"], [8, -22, "#c43d8a"], [0, -8, "#7a4ea3"],
+  ];
+  g.innerHTML = sparks.map(([x, y, c], idx) =>
+    `<circle class="print-spark" data-i="${idx}" cx="${x}" cy="${y}" r="2.4" fill="${c}"/>`
+  ).join("");
+  fx.appendChild(g);
+  return g;
+}
+
+function layoutPrintCells(cells, n) {
+  while (cells.children.length > n) cells.lastChild.remove();
+  while (cells.children.length < n) {
+    const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    g.innerHTML = `<rect class="print-cell" width="${PRINT.CELL}" height="${PRINT.H}" rx="2"/><text class="print-cell-label" text-anchor="middle"></text>`;
+    cells.appendChild(g);
+    setPrintCell(g, cells.children.length - 1, blankPrintStyle());
+  }
+  [...cells.children].forEach((g, i) => {
+    g.setAttribute("transform", `translate(${printCellX(i)}, ${PRINT.Y})`);
+  });
+}
+
+/** Лише вирощує стрічку (для зтирання старої задачі перед скороченням). */
+function growPrintCells(cells, n) {
+  while (cells.children.length < n) {
+    const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    g.innerHTML = `<rect class="print-cell" width="${PRINT.CELL}" height="${PRINT.H}" rx="2"/><text class="print-cell-label" text-anchor="middle"></text>`;
+    cells.appendChild(g);
+    setPrintCell(g, cells.children.length - 1, blankPrintStyle());
+  }
+  [...cells.children].forEach((g, i) => {
+    g.setAttribute("transform", `translate(${printCellX(i)}, ${PRINT.Y})`);
+  });
+}
+
+function snapPrintState(parts, fill, conflict, barcode, k, n) {
+  const { svg, cells, head, fx } = parts;
+  layoutPrintCells(cells, n);
+  sizePrintSvg(svg, n);
+  const stop = firstConflictIndex(barcode, k);
+  const last = stop >= 0 ? stop : n - 1;
+  [...cells.children].forEach((g, i) => {
+    if (stop >= 0 ? i <= stop : i < n) setPrintCell(g, i, tickStyle(fill[i % k]));
+    else setPrintCell(g, i, blankPrintStyle());
+  });
+  printHeadAt = n ? Math.max(0, last) : 0;
+  printHasInk = n > 0;
+  setPrintHead(head, printHeadAt, n ? 1 : 0);
+  if (!n) {
+    clearPrintFx(fx);
+    return;
+  }
+  if (stop >= 0) {
+    buildConflictCloud(fx, stop, conflictPair(barcode, k, stop % k));
+  } else {
+    const salute = buildSalute(fx, last);
+    setMany(salute.querySelectorAll(".print-spark"), { opacity: 1, scale: 1 });
+  }
+}
+
+async function runPrintTypewriter(parts, fill, conflict, barcode, k, n, hadContent) {
+  const token = ++printAnimToken;
+  const alive = () => token === printAnimToken;
+  const { svg, cells, head, fx } = parts;
+  const stop = firstConflictIndex(barcode, k);
+  const printUntil = n ? (stop >= 0 ? stop : n - 1) : -1;
+
+  if (printTl) { printTl.kill(); printTl = null; }
+  if (hasGsap) {
+    gsap.killTweensOf(head);
+    gsap.killTweensOf(fx?.querySelectorAll("*") || []);
+  }
+
+  clearPrintFx(fx);
+
+  // Не зменшуємо стрічку до зтирання — машинка персистентна між задачами
+  const ribbonLen = cells.children.length;
+  const wipeFrom = ribbonLen
+    ? Math.min(Math.max(0, printHeadAt), ribbonLen - 1)
+    : 0;
+  printHeadAt = wipeFrom;
+  setPrintHead(head, wipeFrom, ribbonLen || n ? 1 : 0);
+  sizePrintSvg(svg, Math.max(ribbonLen, n));
+
+  if ((!n && !hadContent) || !hasGsap) {
+    snapPrintState(parts, fill, conflict, barcode, k, n);
     return;
   }
 
-  [...el.stream.children].forEach((tick, i) => {
-    const st = tickStyle(fill[i % k]);
-    tick.textContent = st.text;
-    if (!hasGsap || reduceMotion() || scrubbing) {
-      tick.style.backgroundColor = st.backgroundColor;
-      tick.style.color = st.color;
-    } else {
-      tween(tick, { backgroundColor: st.backgroundColor, color: st.color, duration: DUR.quick, overwrite: "auto" });
+  const printSec = printCellSec;
+  const wipeSec = wipeCellSec(printSec);
+  const tl = gsap.timeline({ defaults: { ease: PRINT_DUR.headEase } });
+  printTlRefSec = printSec;
+  tl.timeScale(1);
+  printTl = tl;
+  let scheduledAt = printHeadAt;
+
+  const moveHeadTo = (i, duration) => {
+    if (i === scheduledAt) return;
+    tl.to(head, { x: printHeadX(i), duration }, ">");
+    tl.call(() => { printHeadAt = i; });
+    scheduledAt = i;
+  };
+
+  // 1) Зтерти всі намальовані клітинки старої задачі (з поточної вліво до 0)
+  if (hadContent && ribbonLen > 0) {
+    for (let i = wipeFrom; i >= 0; i--) {
+      const g = cells.children[i];
+      moveHeadTo(i, wipeSec);
+      tl.call(() => { if (alive() && g) setPrintCell(g, i, blankPrintStyle()); });
     }
+    moveHeadTo(0, wipeSec);
+    tl.call(() => { if (alive()) printHasInk = false; });
+  } else if (!hadContent) {
+    [...cells.children].forEach((g, i) => setPrintCell(g, i, blankPrintStyle()));
+    printHeadAt = 0;
+    scheduledAt = 0;
+    printHasInk = false;
+    setPrintHead(head, 0, 1);
+  }
+
+  // Підігнати стрічку під нову задачу (після зтирання)
+  tl.call(() => {
+    if (!alive()) return;
+    layoutPrintCells(cells, n);
+    sizePrintSvg(svg, n);
+    setPrintHead(head, 0, n ? 1 : 0);
+    printHeadAt = 0;
+    scheduledAt = 0;
   });
+
+  if (!n) {
+    await waitTl(tl);
+    if (alive() && printTl === tl) printTl = null;
+    return;
+  }
+
+  // 2–3) На початку (вже там після зтирання) — друкувати нову задачу
+  for (let i = 0; i <= printUntil; i++) {
+    const st = tickStyle(fill[i % k]);
+    moveHeadTo(i, printSec);
+    tl.call(() => {
+      if (!alive()) return;
+      const g = cells.children[i];
+      if (!g) return;
+      printHeadAt = i;
+      printHasInk = true;
+      setPrintCell(g, i, st);
+      const rect = g.querySelector("rect");
+      if (rect) gsap.fromTo(rect, { opacity: 0.55 }, { opacity: 1, duration: 0.14, ease: "power1.out" });
+    });
+  }
+
+  if (stop >= 0) {
+    tl.call(() => {
+      if (!alive()) return;
+      const cloud = buildConflictCloud(fx, stop, conflictPair(barcode, k, stop % k));
+      gsap.fromTo(cloud, { opacity: 0 }, {
+        opacity: 1, duration: PRINT_DUR.cloud, ease: "power2.out",
+      });
+    });
+  } else {
+    tl.call(() => {
+      if (!alive()) return;
+      const salute = buildSalute(fx, printUntil);
+      const sparks = [...salute.querySelectorAll(".print-spark")];
+      gsap.fromTo(sparks, { opacity: 0 }, {
+        opacity: 1, duration: 0.2, stagger: 0.04, ease: "power1.out",
+      });
+      gsap.to(sparks, { opacity: 0, duration: 0.35, delay: PRINT_DUR.salute, stagger: 0.03 });
+    });
+  }
+
+  await waitTl(tl);
+  if (alive() && printTl === tl) printTl = null;
+}
+
+function syncStream(barcode, prog, conflict, k, forceEntrance) {
+  const fill = prog.map((c) => c || "·");
+  const n = barcode.length;
+  const existing = el.printSvg?.querySelector("#printCells");
+  const prevN = existing ? existing.children.length : 0;
+  const parts = ensurePrintSvg(Math.max(n, prevN, 1));
+  if (!parts) return;
+  const { cells } = parts;
+  // Не ріжемо стару стрічку до анімації зтирання; лише добираємо клітинки нової
+  growPrintCells(cells, Math.max(n, prevN));
+  sizePrintSvg(parts.svg, Math.max(n, prevN));
+
+  const key = `${barcode}|${k}|${fill.join("")}|${conflict.map((c) => (c ? 1 : 0)).join("")}`;
+  const skipAnim = scrubbing || reduceMotion() || !hasGsap;
+  const same = key === lastPrintKey && !forceEntrance;
+
+  if (skipAnim || same) {
+    if (skipAnim) {
+      printAnimToken += 1;
+      if (printTl) { printTl.kill(); printTl = null; }
+    }
+    if (!same || skipAnim) snapPrintState(parts, fill, conflict, barcode, k, n);
+    lastPrintKey = key;
+    return;
+  }
+
+  // Зміна задачі / k: завжди зтираємо старе чорнило, якщо воно є (машинка живе між задачами)
+  const hadContent = printHasInk;
+  lastPrintKey = key;
+  runPrintTypewriter(parts, fill, conflict, barcode, k, n, hadContent);
 }
 
 function applyFocusHighlight() {
@@ -2104,6 +3008,7 @@ function setFocusSlot(slot) {
   const k = Number(el.kRange.value) || 1;
   focusSlot = ((slot % k) + k) % k;
   applyFocusHighlight();
+  syncAlgoWalk(sanitize(el.input.value), k);
 }
 
 function nudgeFocus(delta) {
@@ -2123,10 +3028,12 @@ function render(opts = {}) {
 
   setKValue(k);
   setStatus(valid, isMinimal);
+  if (el.minKValue) el.minKValue.textContent = barcode.length ? String(mk) : "—";
   syncCells(barcode, k, valid, conflict, isMinimal);
   syncProgram(prog, conflict, k);
   syncSlotExplorer(barcode, k);
   syncStream(barcode, prog, conflict, k, Boolean(opts.entrance));
+  syncAlgoWalk(barcode, k);
   firstRender = false;
 }
 
@@ -2166,7 +3073,7 @@ function renderCorpus(name, { loadFirst = true } = {}) {
     row.addEventListener("click", () => {
       [...el.lineList.children].forEach((n) => n.classList.remove("selected"));
       row.classList.add("selected");
-      setBarcode(line, { preferConflict: true, entrance: true });
+      setBarcode(line, { entrance: true });
     });
     if (idx === 0) row.classList.add("selected");
     el.lineList.appendChild(row);
@@ -2178,7 +3085,7 @@ function renderCorpus(name, { loadFirst = true } = {}) {
   const preview = combinedBarcode.length > 52 ? combinedBarcode.slice(0, 52) + "…" : combinedBarcode;
   el.combined.textContent = `Склеєно (${combinedBarcode.length}): ${preview}`;
 
-  if (loadFirst) setBarcode(lines[0], { preferConflict: true, entrance: true });
+  if (loadFirst) setBarcode(lines[0], { entrance: true });
 }
 
 function toggleClass(cls, on) {
@@ -2195,6 +3102,17 @@ document.getElementById("toggleModel").addEventListener("click", (e) => {
   const on = document.documentElement.classList.contains("hide-model");
   toggleClass("hide-model", !on);
   e.currentTarget.setAttribute("aria-pressed", String(on));
+});
+
+document.getElementById("toggleSlots").addEventListener("click", (e) => {
+  const on = !document.documentElement.classList.contains("show-slots");
+  toggleClass("show-slots", on);
+  e.currentTarget.setAttribute("aria-pressed", String(on));
+  if (on) {
+    render({ entrance: false });
+    const panel = document.getElementById("slotPanel");
+    if (panel) panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
 });
 
 document.getElementById("toggleNotes").addEventListener("click", (e) => {
@@ -2249,16 +3167,23 @@ document.getElementById("toggleAnswersTop").addEventListener("click", () => {
 });
 
 document.getElementById("loadCombined").addEventListener("click", () => {
-  setBarcode(combinedBarcode || CORPUS[currentCorpus].join(""), { preferConflict: true, entrance: true });
+  setBarcode(combinedBarcode || CORPUS[currentCorpus].join(""), { entrance: true });
 });
 
 document.getElementById("kDec").addEventListener("click", () => nudgeK(-1));
 document.getElementById("kInc").addEventListener("click", () => nudgeK(1));
+
+if (el.printSpeed) {
+  const fromQuery = readPrintSpeedFromQuery();
+  if (fromQuery != null) el.printSpeed.value = String(fromQuery);
+  syncPrintSpeedUI({ persist: fromQuery == null }); // якщо вже в URL — не переписуємо; інакше зафіксуємо дефолт
+  el.printSpeed.addEventListener("input", () => syncPrintSpeedUI());
+}
 document.getElementById("slotPrev").addEventListener("click", () => nudgeFocus(-1));
 document.getElementById("slotNext").addEventListener("click", () => nudgeFocus(1));
 
 el.input.addEventListener("input", () => {
-  setBarcode(el.input.value, { preferConflict: false, entrance: false });
+  setBarcode(el.input.value, { keepK: true, entrance: false });
 });
 
 el.kRange.addEventListener("pointerdown", () => { scrubbing = true; });
@@ -2286,9 +3211,12 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "ArrowRight" || e.code === "BracketRight") { e.preventDefault(); nudgeK(1); }
   if (e.code === "Comma") { e.preventDefault(); nudgeFocus(-1); }
   if (e.code === "Period") { e.preventDefault(); nudgeFocus(1); }
+  if (e.code === "KeyJ") { e.preventDefault(); nudgeAlgoStep(1); }
+  if (e.code === "KeyK") { e.preventDefault(); nudgeAlgoStep(-1); }
   if (e.code === "KeyM") { e.preventDefault(); runMinSearch(); }
   if (e.code === "KeyT") { e.preventDefault(); document.getElementById("toggleTalk").click(); }
   if (e.code === "KeyP") { e.preventDefault(); document.getElementById("toggleModel").click(); }
+  if (e.code === "KeyS") { e.preventDefault(); document.getElementById("toggleSlots").click(); }
   if (e.code === "KeyN") { e.preventDefault(); document.getElementById("toggleNotes").click(); }
   if (e.code === "KeyC") { e.preventDefault(); document.getElementById("toggleCode").click(); }
   if (e.code === "KeyA") {
@@ -2315,8 +3243,8 @@ window.addEventListener("keydown", (e) => {
   sync(b, a);
 })();
 
-// Boot: conflict state for the story barcode
-setBarcode("rgbrgbrgbr", { preferConflict: true, entrance: true });
+// Boot: дефолтне k = 1
+setBarcode("rgbrgbrgbr", { entrance: true });
 renderCorpus("story", { loadFirst: false });
 </script>
 </body>
