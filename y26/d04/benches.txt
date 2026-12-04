@@ -1,0 +1,20 @@
+First solution
+
+Timer precision: 41 ns
+y26d04    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  293.2 µs      │ 460.6 µs      │ 300.4 µs      │ 303.5 µs      │ 100     │ 100
+╰─ part2  153.2 µs      │ 221.3 µs      │ 155.6 µs      │ 161.2 µs      │ 100     │ 100
+
+With capacity
+
+Timer precision: 41 ns
+y26d04    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  270 µs        │ 330 µs        │ 276.1 µs      │ 278.1 µs      │ 100     │ 100
+╰─ part2  160.2 µs      │ 243.7 µs      │ 161.7 µs      │ 165.5 µs      │ 100     │ 100
+
+With scratch  array
+
+Timer precision: 41 ns
+y26d04    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  161.7 µs      │ 229.1 µs      │ 164.3 µs      │ 167.1 µs      │ 100     │ 100
+╰─ part2  161.5 µs      │ 302.6 µs      │ 169.7 µs      │ 173.4 µs      │ 100     │ 100
