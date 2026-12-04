@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="uk">
+<html lang="uk" class="talk-mode">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -13,18 +13,22 @@
     --steel: #2c4a5e;
     --rust: #c45c26;
     --line: #c5d0db;
-    --ok: #1f7a4c;
-    --bad: #b42318;
-    --r: #d64545;
+    --ok-ink: #173a5e;
+    --bad-ink: #5c2b12;
+    --ok-fill: #e8f0f7;
+    --bad-fill: #f7ebe4;
+    --r: #c43d8a;
     --o: #e07a2f;
-    --y: #e6b422;
+    --y: #c9a000;
     --g: #3a9b5c;
     --b: #3a6ea5;
     --v: #7a4ea3;
-    --q: #9aa8b5;
+    --q: #8a96a3;
     --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
     --font-body: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
     --font-mono: "SF Mono", "Menlo", "Consolas", monospace;
+    --stage-max: 1600px;
+    --cell-w: 3.1rem;
   }
 
   * { box-sizing: border-box; }
@@ -44,15 +48,27 @@
   .wrap {
     max-width: 1100px;
     margin: 0 auto;
-    padding: 2.5rem 1.25rem 4rem;
+    padding: 1.5rem 1.25rem 3rem;
   }
 
-  header.hero {
-    display: grid;
-    gap: 1rem;
-    margin-bottom: 2.25rem;
-    padding-bottom: 1.75rem;
-    border-bottom: 1px solid var(--line);
+  html.talk-mode .wrap {
+    max-width: var(--stage-max);
+    padding-top: 1rem;
+  }
+
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1rem;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+  }
+
+  .brand {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
   }
 
   .eyebrow {
@@ -66,33 +82,57 @@
   h1 {
     font-family: var(--font-display);
     font-weight: 600;
-    font-size: clamp(2rem, 4.5vw, 3.1rem);
+    font-size: clamp(1.6rem, 3vw, 2.4rem);
     line-height: 1.1;
     margin: 0;
     color: var(--steel);
   }
 
   .lede {
-    max-width: 38rem;
-    font-size: 1.05rem;
+    max-width: 40rem;
+    font-size: 1rem;
     color: var(--muted);
-    margin: 0;
+    margin: 0.35rem 0 0;
   }
 
-  .frame {
-    display: grid;
+  .mode-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: center;
+  }
+
+  .cheatsheet {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--muted);
+    padding: 0.35rem 0.6rem;
+    border: 1px dashed var(--line);
+    background: rgba(255,255,255,0.5);
+  }
+
+  .cheatsheet kbd {
+    font-family: inherit;
+    font-weight: 700;
+    color: var(--steel);
+  }
+
+  .notes {
+    display: none;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: 0.75rem;
-    margin-top: 0.5rem;
+    margin: 0 0 1rem;
   }
 
-  .frame article {
+  html.show-notes .notes { display: grid; }
+
+  .notes article {
     padding: 0.85rem 1rem;
     background: rgba(255,255,255,0.55);
     border: 1px solid var(--line);
   }
 
-  .frame dt {
+  .notes dt {
     font-size: 0.7rem;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -100,38 +140,42 @@
     margin-bottom: 0.25rem;
   }
 
-  .frame dd {
-    margin: 0;
-    font-size: 0.95rem;
-  }
+  .notes dd { margin: 0; font-size: 0.95rem; }
 
   section.panel {
-    background: rgba(255,255,255,0.72);
+    background: rgba(255,255,255,0.78);
     border: 1px solid var(--line);
-    padding: 1.25rem 1.35rem 1.5rem;
-    margin-bottom: 1.25rem;
+    padding: 1.1rem 1.25rem 1.35rem;
+    margin-bottom: 1rem;
     backdrop-filter: blur(6px);
   }
 
   section.panel h2 {
     font-family: var(--font-display);
-    font-size: 1.35rem;
+    font-size: 1.25rem;
     margin: 0 0 0.35rem;
     color: var(--steel);
   }
 
   section.panel .hint {
     color: var(--muted);
-    font-size: 0.92rem;
-    margin: 0 0 1rem;
+    font-size: 0.95rem;
+    margin: 0 0 0.9rem;
   }
+
+  html.talk-mode #partPanel { display: none; }
+  html.talk-mode.show-parts #partPanel { display: block; }
+  html.talk-mode #codePanel { display: none; }
+  html.talk-mode.show-code #codePanel { display: block; }
+
+  html.hide-model #explorer { display: none; }
 
   .toolbar {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.75rem 1.25rem;
+    gap: 0.75rem 1rem;
     align-items: end;
-    margin-bottom: 1rem;
+    margin-bottom: 0.85rem;
   }
 
   label.field {
@@ -146,18 +190,13 @@
 
   input[type="text"] {
     font-family: var(--font-mono);
-    font-size: 1.05rem;
+    font-size: 1.1rem;
     padding: 0.55rem 0.7rem;
     border: 1px solid var(--line);
     background: var(--paper);
     color: var(--ink);
-    min-width: min(100%, 22rem);
+    min-width: min(100%, 24rem);
     letter-spacing: 0.08em;
-  }
-
-  input[type="text"]:focus {
-    outline: 2px solid var(--steel);
-    outline-offset: 1px;
   }
 
   .presets {
@@ -166,23 +205,28 @@
     gap: 0.4rem;
   }
 
-  button {
+  button, .line {
     font-family: var(--font-body);
-    font-size: 0.85rem;
+    font-size: 0.9rem;
     padding: 0.45rem 0.75rem;
     border: 1px solid var(--line);
     background: var(--paper);
     color: var(--ink);
     cursor: pointer;
-    transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+    transition: background 0.12s ease, border-color 0.12s ease;
   }
 
-  button:hover {
+  button:hover, .line:hover {
     background: #fff;
     border-color: var(--steel);
   }
 
-  button:active { transform: translateY(1px); }
+  button:focus-visible,
+  input:focus-visible,
+  .line:focus-visible {
+    outline: 3px solid var(--rust);
+    outline-offset: 2px;
+  }
 
   button.active {
     background: var(--steel);
@@ -191,139 +235,325 @@
   }
 
   button.primary {
-    background: var(--rust);
-    border-color: var(--rust);
-    color: #fff;
+    background: var(--paper);
+    border-color: var(--steel);
+    color: var(--steel);
     font-weight: 600;
+  }
+
+  button.ghost {
+    background: #fff;
+  }
+
+  .mode-controls .ghost {
+    border-radius: 0.4rem;
+    border-width: 1px;
+    transition:
+      background 0.14s ease,
+      border-color 0.14s ease,
+      color 0.14s ease,
+      box-shadow 0.14s ease,
+      transform 0.12s ease;
+  }
+
+  /* Вимкнено: фізично піднята */
+  .mode-controls .ghost[aria-pressed="false"] {
+    background: linear-gradient(180deg, #ffffff 0%, #e8eef4 100%);
+    color: var(--muted);
+    border-color: #b7c4d0;
+    transform: translateY(0);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.95) inset,
+      0 -1px 0 rgba(26, 36, 48, 0.06) inset,
+      0 2px 0 #9aa8b6,
+      0 4px 10px rgba(26, 36, 48, 0.14);
+  }
+
+  .mode-controls .ghost[aria-pressed="false"]:hover {
+    color: var(--ink);
+    border-color: var(--steel);
+  }
+
+  .mode-controls .ghost[aria-pressed="false"]:active {
+    transform: translateY(2px);
+    box-shadow:
+      0 2px 4px rgba(26, 36, 48, 0.18) inset,
+      0 1px 0 #9aa8b6;
+  }
+
+  /* Увімкнено: фізично натиснена / зафіксована всередині */
+  .mode-controls .ghost[aria-pressed="true"] {
+    background: linear-gradient(180deg, #243b4d 0%, #2c4a5e 55%, #355a72 100%);
+    color: #fff;
+    border-color: #152533;
+    transform: translateY(2px);
+    box-shadow:
+      0 3px 6px rgba(0, 0, 0, 0.45) inset,
+      0 1px 0 rgba(255, 255, 255, 0.08) inset,
+      0 0 0 1px rgba(0, 0, 0, 0.2),
+      0 1px 2px rgba(26, 36, 48, 0.15);
+  }
+
+  .mode-controls .ghost[aria-pressed="true"]:hover {
+    background: linear-gradient(180deg, #2a455a 0%, #33566d 55%, #3c6580 100%);
+  }
+
+  .mode-controls .ghost[aria-pressed="true"]:active {
+    transform: translateY(3px);
+    box-shadow:
+      0 4px 8px rgba(0, 0, 0, 0.5) inset,
+      0 1px 0 rgba(255, 255, 255, 0.05) inset;
+  }
+
+  .stepper {
+    display: inline-flex;
+    gap: 0.35rem;
+    align-items: center;
+  }
+
+  .stepper button {
+    width: 2.2rem;
+    height: 2.2rem;
+    padding: 0;
+    font-size: 1.2rem;
+    font-weight: 700;
+    line-height: 1;
   }
 
   .k-control {
     display: grid;
     gap: 0.35rem;
-    flex: 1 1 220px;
-    min-width: 180px;
   }
 
   .k-control .row {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.65rem;
+    flex-wrap: wrap;
   }
 
   input[type="range"] {
-    flex: 1;
+    width: 10rem;
+    flex: 0 0 10rem;
     accent-color: var(--rust);
   }
 
   .k-value {
+    display: inline-block;
     font-family: var(--font-mono);
-    font-size: 1.4rem;
+    font-size: 1.75rem;
     font-weight: 700;
     color: var(--rust);
     min-width: 2.5rem;
+    transform-origin: center;
   }
 
   .status {
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
-    font-weight: 600;
-    font-size: 0.95rem;
+    font-weight: 700;
+    font-size: 1.15rem;
     flex-shrink: 0;
+    color: var(--muted);
+    min-height: 1.6rem;
   }
 
   .status .txt {
     display: inline-block;
-    min-width: 20ch; /* довше з двох: «узгоджено з баркодом» */
+    min-width: 22ch;
     white-space: nowrap;
   }
 
-  .status .dot {
-    width: 0.65rem;
-    height: 0.65rem;
-    border-radius: 50%;
+  .status .mark {
+    width: 1.35rem;
+    height: 1.35rem;
+    border-radius: 0.2rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 0.95rem;
+    font-weight: 800;
+    border: 2px solid currentColor;
     flex-shrink: 0;
   }
 
-  .status.ok { color: var(--ok); }
-  .status.ok .dot { background: var(--ok); }
-  .status.bad { color: var(--bad); }
-  .status.bad .dot { background: var(--bad); }
+  .status.ok { color: var(--ok-ink); }
+  .status.ok .mark { background: var(--ok-fill); }
+  .status.bad { color: var(--bad-ink); }
+  .status.bad .mark { background: var(--bad-fill); }
+  .status.minimal { color: var(--rust); }
+  .status.minimal .mark { background: #f8e9df; border-color: var(--rust); }
 
-  .barcode-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-    margin: 0.75rem 0 0.35rem;
+  .stage-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(16rem, 0.95fr);
+    gap: 0.85rem;
+    align-items: start;
+    margin-top: 0.35rem;
+  }
+
+  @media (max-width: 980px) {
+    .stage-grid { grid-template-columns: 1fr; }
+  }
+
+  .stage-main {
+    min-width: 0;
+    display: grid;
+    gap: 0.55rem;
+  }
+
+  .stage {
+    display: grid;
+    gap: 0.55rem;
+    padding: 0.85rem 0.9rem 1rem;
+    border: 1px solid var(--line);
+    background: rgba(255,255,255,0.55);
+  }
+
+  .stage-row {
+    display: grid;
+    grid-template-columns: 5.5rem 1fr;
+    gap: 0.65rem;
+    align-items: center;
+  }
+
+  @media (max-width: 640px) {
+    .stage-row {
+      grid-template-columns: 1fr;
+      gap: 0.25rem;
+    }
+  }
+
+  .stage-label {
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-weight: 800;
+    color: var(--steel);
+    line-height: 1.2;
+  }
+
+  .stage-label small {
+    display: block;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    color: var(--muted);
+    font-size: 0.8rem;
+    margin-top: 0.15rem;
+  }
+
+  .ribbon-scroll {
+    overflow-x: auto;
+    padding-bottom: 0.25rem;
+    min-width: 0;
+  }
+
+  .barcode-row,
+  .print-stream {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: var(--cell-w);
+    gap: 0.4rem;
+    width: max-content;
+  }
+
+  .stage-program {
+    display: grid;
+    grid-template-columns: 5.5rem 1fr;
+    gap: 0.65rem;
+    align-items: center;
+    padding: 0.45rem 0;
+    border-top: 1px dashed var(--line);
+    border-bottom: 1px dashed var(--line);
+  }
+
+  @media (max-width: 640px) {
+    .stage-program { grid-template-columns: 1fr; }
+  }
+
+  .stage-bridge {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--rust);
+    margin: -0.1rem 0 0.15rem calc(5.5rem + 0.65rem);
+  }
+
+  @media (max-width: 640px) {
+    .stage-bridge { margin-left: 0; }
   }
 
   .cell {
-    width: 2.4rem;
+    width: var(--cell-w);
     display: grid;
     grid-template-rows: auto auto auto;
     justify-items: center;
-    gap: 0.15rem;
-    background: transparent;
-    position: relative;
+    gap: 0.2rem;
+    cursor: pointer;
   }
 
   .cell .swatch {
     width: 100%;
-    height: 1.85rem;
+    height: 2.35rem;
     display: flex;
     align-items: center;
     justify-content: center;
     font-family: var(--font-mono);
     font-weight: 700;
-    font-size: 0.95rem;
+    font-size: 1.15rem;
     color: #fff;
     text-shadow: 0 1px 1px rgba(0,0,0,0.25);
-    border: 2px solid transparent;
-    box-shadow: 0 0 0 3px transparent; /* той самий «ореол», щоб стан не зсував стрічку */
+    border: none;
+    box-shadow: none;
     box-sizing: border-box;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    position: relative;
   }
 
-  .cell .idx {
-    font-size: 0.65rem;
-    line-height: 1;
-    color: var(--muted);
-    font-family: var(--font-mono);
-  }
-
+  .cell .idx,
   .cell .slot {
-    font-size: 0.65rem;
-    line-height: 1;
+    font-size: 0.9rem;
+    line-height: 1.1;
     font-family: var(--font-mono);
-    font-weight: 700;
-    color: var(--steel);
   }
 
+  .cell .idx { color: var(--muted); }
+  .cell .slot { font-weight: 700; color: var(--steel); }
+
+  /* Один тонкий акцент знизу замість повної рамки */
   .cell.conflict .swatch {
-    border-color: var(--bad);
-    box-shadow: 0 0 0 3px rgba(180, 35, 24, 0.15);
+    box-shadow: inset 0 -3px 0 var(--bad-ink);
+    background-image: linear-gradient(0deg, rgba(92,43,18,0.12), rgba(92,43,18,0.12));
   }
 
   .cell.ok-slot .swatch {
-    border-color: var(--ok);
-    box-shadow: 0 0 0 3px rgba(31, 122, 76, 0.15);
+    box-shadow: inset 0 -3px 0 var(--ok-ink);
+  }
+
+  .cell.minimal-slot .swatch {
+    box-shadow: inset 0 -3px 0 var(--rust);
+  }
+
+  .cell.slot-hot {
+    background: rgba(196, 92, 38, 0.1);
+    border-radius: 0.25rem;
+  }
+
+  .inst.slot-hot {
+    outline: 2px solid var(--rust);
+    outline-offset: 2px;
   }
 
   .cell.wild .swatch {
-    background: repeating-linear-gradient(
-      -45deg,
-      #d5dde5,
-      #d5dde5 4px,
-      #eef2f6 4px,
-      #eef2f6 8px
-    );
+    background: #d5dde5;
     color: var(--muted);
     text-shadow: none;
   }
 
   .c-r { background: var(--r); }
   .c-o { background: var(--o); }
-  .c-y { background: var(--y); color: #3a2e00 !important; text-shadow: none !important; }
+  .c-y { background: var(--y); color: #2a2200 !important; text-shadow: none !important; }
   .c-g { background: var(--g); }
   .c-b { background: var(--b); }
   .c-v { background: var(--v); }
@@ -331,9 +561,9 @@
   .legend {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem 0.9rem;
-    margin-top: 0.75rem;
-    font-size: 0.8rem;
+    gap: 0.55rem 1rem;
+    margin-top: 0.65rem;
+    font-size: 0.92rem;
     color: var(--muted);
   }
 
@@ -344,31 +574,35 @@
   }
 
   .chip {
-    width: 0.85rem;
-    height: 0.85rem;
+    width: 1rem;
+    height: 1rem;
     display: inline-block;
+    border: 1px solid rgba(0,0,0,0.12);
   }
 
-  .views {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1rem;
-    margin-top: 1rem;
-  }
-
-  @media (max-width: 760px) {
-    .views { grid-template-columns: 1fr; }
-  }
-
-  .view-box {
+  .slot-panel {
+    margin-top: 0;
     border: 1px solid var(--line);
     background: var(--paper);
-    padding: 0.9rem;
+    padding: 0.75rem 0.85rem 0.9rem;
+    position: sticky;
+    top: 0.75rem;
+    max-height: calc(100vh - 1.5rem);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
   }
 
-  .view-box h3 {
+  @media (max-width: 980px) {
+    .slot-panel {
+      position: static;
+      max-height: none;
+    }
+  }
+
+  .slot-panel h3 {
     margin: 0 0 0.55rem;
-    font-size: 0.8rem;
+    font-size: 0.85rem;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--muted);
@@ -378,21 +612,23 @@
   .program {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.35rem;
-    min-height: 2.6rem;
+    gap: 0.4rem;
+    min-height: 2.8rem;
     align-items: center;
   }
 
   .program .inst {
-    width: 2.2rem;
-    height: 2.2rem;
+    width: 2.6rem;
+    height: 2.6rem;
     display: flex;
     align-items: center;
     justify-content: center;
     font-family: var(--font-mono);
     font-weight: 700;
     color: #fff;
-    font-size: 0.95rem;
+    font-size: 1.1rem;
+    cursor: pointer;
+    border: 3px solid transparent;
   }
 
   .program .inst.free {
@@ -401,87 +637,154 @@
   }
 
   .program .inst.conflict-slot {
-    outline: 2px solid var(--bad);
-    outline-offset: 2px;
-  }
-
-  .residues {
-    display: grid;
-    gap: 0.55rem;
-  }
-
-  .res-row {
-    display: grid;
-    grid-template-columns: 3.5rem 1fr auto;
-    gap: 0.5rem;
-    align-items: center;
-  }
-
-  .res-label {
-    font-family: var(--font-mono);
-    font-size: 0.8rem;
-    color: var(--steel);
-    font-weight: 700;
-  }
-
-  .res-cells {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-  }
-
-  .res-cells i {
-    width: 1.35rem;
-    height: 1.35rem;
-    display: inline-block;
-    font-style: normal;
-    font-size: 0.65rem;
-    font-family: var(--font-mono);
-    font-weight: 700;
-    color: #fff;
-    text-align: center;
-    line-height: 1.35rem;
-  }
-
-  .res-cells i.q {
-    background: #d5dde5;
-    color: var(--muted);
-  }
-
-  .res-verdict {
-    font-size: 0.75rem;
-    font-weight: 700;
-    font-family: var(--font-mono);
-  }
-
-  .res-verdict.ok { color: var(--ok); }
-  .res-verdict.bad { color: var(--bad); }
-
-  .print-stream {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-    margin-top: 0.5rem;
+    border-color: var(--bad-ink);
+    border-style: dashed;
   }
 
   .print-stream .tick {
-    width: 1.5rem;
-    height: 1.5rem;
-    font-size: 0.7rem;
+    width: var(--cell-w);
+    height: 1.9rem;
+    font-size: 0.95rem;
     font-family: var(--font-mono);
     font-weight: 700;
     display: flex;
     align-items: center;
     justify-content: center;
     color: #fff;
-    opacity: 0;
-    animation: pop-in 0.35s ease forwards;
   }
 
-  @keyframes pop-in {
-    from { opacity: 0; transform: scale(0.6); }
-    to { opacity: 1; transform: scale(1); }
+  /* Усі класи одночасно: один слот = один компактний рядок; висота панелі обмежена */
+  .slot-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.35rem;
   }
+
+  .slot-panel-head h3 { margin: 0; }
+
+  .slot-nav {
+    display: inline-flex;
+    gap: 0.3rem;
+  }
+
+  .slot-nav button {
+    width: 2.1rem;
+    height: 2.1rem;
+    padding: 0;
+    font-size: 1.2rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .slot-map-hint {
+    margin: 0 0 0.55rem;
+    font-size: 0.88rem;
+    color: var(--muted);
+  }
+
+  .slot-svg-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: min(58vh, 28rem);
+    overflow: auto;
+    border: 1px solid var(--line);
+    background: #fff;
+  }
+
+  @media (max-width: 980px) {
+    .slot-svg-wrap { max-height: min(40vh, 20rem); }
+  }
+
+  .slot-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    font-family: var(--font-mono);
+    user-select: none;
+    overflow: visible;
+  }
+
+  .slot-svg-wrap.is-animating {
+    overflow: hidden; /* висота зафіксована — без стрибків layout */
+  }
+
+  .slot-svg .row-bg {
+    stroke-width: 2;
+    cursor: pointer;
+  }
+
+  .slot-svg .row-bg.ok {
+    fill: color-mix(in srgb, var(--ok-fill) 65%, #fff);
+    stroke: color-mix(in srgb, var(--ok-ink) 45%, var(--line));
+  }
+
+  .slot-svg .row-bg.bad {
+    fill: color-mix(in srgb, var(--bad-fill) 70%, #fff);
+    stroke: var(--bad-ink);
+    stroke-dasharray: 5 3;
+  }
+
+  .slot-svg .row-bg.active {
+    stroke: var(--rust);
+    stroke-width: 3;
+    stroke-dasharray: none;
+  }
+
+  .slot-svg .sid {
+    fill: var(--steel);
+    font-weight: 800;
+    font-size: 12px;
+    pointer-events: none;
+  }
+
+  .slot-svg .verdict {
+    font-weight: 800;
+    font-size: 11px;
+    pointer-events: none;
+  }
+
+  .slot-svg .verdict.ok { fill: var(--ok-ink); }
+  .slot-svg .verdict.bad { fill: var(--bad-ink); }
+
+  .slot-svg .slot-cell rect {
+    stroke: rgba(0, 0, 0, 0.12);
+    stroke-width: 1;
+  }
+
+  .slot-svg .slot-cell text {
+    font-weight: 800;
+    font-size: 11px;
+    pointer-events: none;
+  }
+
+  .slot-svg .slot-cut {
+    fill: none;
+    stroke: var(--rust);
+    stroke-width: 2;
+    stroke-dasharray: 5 3 2 3;
+    stroke-linecap: round;
+  }
+
+  .slot-svg .slot-deal-guide {
+    fill: none;
+    stroke: var(--rust);
+    stroke-width: 1.5;
+    stroke-dasharray: 5 4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+
+  .slot-svg .slot-deck-band {
+    fill: color-mix(in srgb, var(--paper) 70%, var(--rust));
+    stroke: color-mix(in srgb, var(--rust) 40%, var(--line));
+    stroke-width: 1.5;
+    stroke-dasharray: 6 4;
+  }
+
 
   .compare {
     display: grid;
@@ -489,7 +792,7 @@
     gap: 1rem;
   }
 
-  @media (max-width: 760px) {
+  @media (max-width: 900px) {
     .compare { grid-template-columns: 1fr; }
   }
 
@@ -502,22 +805,18 @@
   .lines {
     display: grid;
     gap: 0.4rem;
-    font-family: var(--font-mono);
-    font-size: 0.85rem;
   }
 
   .line {
     display: grid;
     grid-template-columns: 1fr auto;
     gap: 0.75rem;
-    padding: 0.4rem 0.55rem;
-    background: #fff;
-    border: 1px solid var(--line);
-    cursor: pointer;
-    transition: border-color 0.12s ease, background 0.12s ease;
+    text-align: left;
+    font-family: var(--font-mono);
+    font-size: 0.95rem;
   }
 
-  .line:hover, .line.selected {
+  .line.selected {
     border-color: var(--steel);
     background: #eef4f8;
   }
@@ -525,39 +824,54 @@
   .line .cost {
     font-weight: 700;
     color: var(--rust);
+    min-width: 2ch;
+  }
+
+  html:not(.show-answers) .line .cost {
+    visibility: hidden;
   }
 
   .totals {
     display: flex;
     flex-wrap: wrap;
     gap: 1rem;
-    margin-top: 1rem;
-    padding-top: 1rem;
-    border-top: 1px solid var(--line);
+    margin-top: 0.5rem;
   }
 
   .total-card {
-    flex: 1 1 140px;
+    flex: 1 1 160px;
   }
 
   .total-card .label {
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--muted);
     font-weight: 700;
   }
 
+  .total-card .glyph {
+    font-family: var(--font-display);
+    font-size: 1.4rem;
+    color: var(--muted);
+    line-height: 1;
+  }
+
   .total-card .num {
     font-family: var(--font-display);
-    font-size: 2rem;
+    font-size: 2.6rem;
     color: var(--steel);
-    line-height: 1.1;
+    line-height: 1.05;
+  }
+
+  html:not(.show-answers) .total-card .num {
+    filter: blur(6px);
+    user-select: none;
   }
 
   .algo {
     font-family: var(--font-mono);
-    font-size: 0.82rem;
+    font-size: 1.05rem;
     background: #1a2430;
     color: #d7e2ec;
     padding: 1rem 1.1rem;
@@ -568,76 +882,63 @@
 
   .algo .hl { color: #f0b35a; }
   .algo .cm { color: #7f92a3; }
-
-  .insight {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 0.75rem 1rem;
-    align-items: start;
-  }
-
-  .insight .mark {
-    font-family: var(--font-display);
-    font-size: 2rem;
-    color: var(--rust);
-    line-height: 1;
-  }
+  .algo .live { background: rgba(240,179,90,0.18); outline: 1px solid rgba(240,179,90,0.45); }
 
   footer.note {
-    margin-top: 1.5rem;
+    margin-top: 1rem;
     font-size: 0.8rem;
     color: var(--muted);
   }
 
-  .pulse {
-    animation: pulse-border 0.6s ease;
-  }
-
-  @keyframes pulse-border {
-    0%, 100% { box-shadow: none; }
-    50% { box-shadow: 0 0 0 4px rgba(196, 92, 38, 0.25); }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
   }
 </style>
 </head>
 <body>
   <div class="wrap">
-    <header class="hero">
-      <div class="eyebrow">Advent of Code 2026 · Day 4</div>
-      <h1>Perilous Pier</h1>
-      <p class="lede">
-        Принтер повторює коротку програму кольорів, доки не набере довжину баркоду.
-        Питання: яка найкоротша програма узгоджується з відомими літерами (а <code>?</code> — вільні)?
-      </p>
-      <div class="frame">
-        <article>
-          <dt>Суть</dt>
-          <dd>Мінімальний період <strong>k</strong>, де кожен слот <code>i mod k</code> має щонайбільше один відомий колір</dd>
-        </article>
-        <article>
-          <dt>Форма</dt>
-          <dd>Живий баркод + повзунок періоду + колонки лишків</dd>
-        </article>
-        <article>
-          <dt>Дія</dt>
-          <dd>Крути <strong>k</strong> і дивись, де з’являються конфлікти</dd>
-        </article>
-        <article>
-          <dt>Перевірка</dt>
-          <dd>Поясни, чому <code>?rv</code> → 2, а <code>??b?????</code> → 1</dd>
-        </article>
+    <div class="topbar">
+      <div class="brand">
+        <div class="eyebrow">Advent of Code 2026 · Day 4</div>
+        <h1>Perilous Pier</h1>
+        <p class="lede">Принтер повторює програму кольорів. Яка найкоротша програма узгоджується з відомими літерами?</p>
       </div>
-    </header>
+      <div class="mode-controls">
+        <span class="cheatsheet"><kbd>←</kbd>/<kbd>→</kbd> k · <kbd>,</kbd>/<kbd>.</kbd> слот · <kbd>M</kbd> перебір · <kbd>P</kbd> модель · <kbd>T</kbd> розповідь · <kbd>N</kbd> нотатки · <kbd>C</kbd> код · <kbd>A</kbd> відповіді</span>
+        <button type="button" class="ghost" id="toggleTalk" aria-pressed="true">Режим розповіді</button>
+        <button type="button" class="ghost" id="toggleModel" aria-pressed="true">Модель</button>
+        <button type="button" class="ghost" id="toggleNotes" aria-pressed="false">Нотатки</button>
+        <button type="button" class="ghost" id="toggleParts" aria-pressed="false">Частини 1–2</button>
+        <button type="button" class="ghost" id="toggleCode" aria-pressed="false">Код</button>
+        <button type="button" class="ghost" id="toggleAnswersTop" aria-pressed="false">Відповіді</button>
+      </div>
+    </div>
+
+    <div class="notes" id="notes">
+      <article>
+        <dt>Суть</dt>
+        <dd>Найкоротший період k, у якому кожен слот i mod k має щонайбільше один відомий колір</dd>
+      </article>
+      <article>
+        <dt>Що показати</dt>
+        <dd>Конфлікт → крутити k → знайти мінімум перебором</dd>
+      </article>
+      <article>
+        <dt>Перевірка</dt>
+        <dd>Чи глядач пояснить, чому коротший період ламається на прикладі ?rv</dd>
+      </article>
+    </div>
 
     <section class="panel" id="explorer">
-      <h2>1. Модель принтера</h2>
+      <h2>Модель принтера</h2>
       <p class="hint">
-        Обери приклад або введи свій баркод (<code>roygbv?</code>). Потім крути довжину програми —
-        зелені слоти узгоджені, червоні — конфлікт відомих кольорів.
+        Порівнюй <strong>ціль</strong> і <strong>друк</strong> в одній сцені (однакові колонки).
+        Крути <strong>k</strong> — програма між ними задає цикл. Слот: наведи мишею або <kbd>,</kbd>/<kbd>.</kbd>
       </p>
 
       <div class="toolbar">
         <label class="field">
-          Баркод
+          Штрихкод
           <input id="barcodeInput" type="text" value="rgbrgbrgbr" autocomplete="off" spellcheck="false" />
         </label>
         <div class="presets" id="presets"></div>
@@ -647,91 +948,118 @@
         <div class="k-control">
           <label class="field" for="kRange">Довжина програми k</label>
           <div class="row">
-            <input id="kRange" type="range" min="1" max="10" value="3" />
-            <span class="k-value" id="kValue">3</span>
-            <span class="status" id="kStatus"><span class="dot"></span><span class="txt"></span></span>
+            <div class="stepper">
+              <button type="button" id="kDec" aria-label="Зменшити k">−</button>
+              <button type="button" id="kInc" aria-label="Збільшити k">+</button>
+            </div>
+            <input id="kRange" type="range" min="1" max="10" value="2" />
+            <span class="k-value" id="kValue">2</span>
+            <span class="status" id="kStatus"><span class="mark">?</span><span class="txt"></span></span>
           </div>
         </div>
-        <button type="button" class="primary" id="findMin">Знайти мінімальне k</button>
+        <button type="button" class="primary" id="findMin" title="Анімований перебір k = 1…n">Перебір → мін. k</button>
       </div>
 
-      <div id="barcodeCells" class="barcode-row" aria-live="polite"></div>
-      <div class="legend">
-        <span><i class="chip c-r"></i> r</span>
-        <span><i class="chip c-o"></i> o</span>
-        <span><i class="chip c-y"></i> y</span>
-        <span><i class="chip c-g"></i> g</span>
-        <span><i class="chip c-b"></i> b</span>
-        <span><i class="chip c-v"></i> v</span>
-        <span><i class="chip" style="background:#d5dde5"></i> ? = будь-що</span>
-        <span>під клітинкою: індекс · слот програми</span>
-      </div>
+      <div class="stage-grid">
+        <div class="stage-main">
+          <div class="stage" id="stage">
+            <div class="stage-row">
+              <div class="stage-label">Ціль<small>надрукувати</small></div>
+              <div class="ribbon-scroll" id="barcodeScroll">
+                <div id="barcodeCells" class="barcode-row" aria-live="polite"></div>
+              </div>
+            </div>
 
-      <div class="views">
-        <div class="view-box">
-          <h3>Програма (k інструкцій)</h3>
-          <div class="program" id="programView"></div>
-          <p class="hint" style="margin:0.6rem 0 0">
-            Принтер циклічно друкує ці кольори. <code>?</code>-позиції підставляються з програми.
+            <div class="stage-program">
+              <div class="stage-label">Програма<small>k інструкцій</small></div>
+              <div class="program" id="programView"></div>
+            </div>
+
+            <div class="stage-bridge" aria-hidden="true">↓ цикл повторюється до довжини цілі</div>
+
+            <div class="stage-row stage-print">
+              <div class="stage-label">Друк<small>результат</small></div>
+              <div class="ribbon-scroll" id="printScroll">
+                <div class="print-stream" id="printStream"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="legend">
+            <span><i class="chip c-r"></i> r</span>
+            <span><i class="chip c-o"></i> o</span>
+            <span><i class="chip c-y"></i> y</span>
+            <span><i class="chip c-g"></i> g</span>
+            <span><i class="chip c-b"></i> b</span>
+            <span><i class="chip c-v"></i> v</span>
+            <span><i class="chip" style="background:#d5dde5"></i> ? вільно</span>
+            <span>смуга знизу: ок / конфлікт / ★ мінімум</span>
+            <span>пунктир на програмі = конфлікт · <strong>·</strong> вільно</span>
+          </div>
+        </div>
+
+        <aside class="slot-panel">
+          <div class="slot-panel-head">
+            <h3>Слоти за mod k</h3>
+            <div class="slot-nav">
+              <button type="button" id="slotPrev" aria-label="Попередній слот">‹</button>
+              <button type="button" id="slotNext" aria-label="Наступний слот">›</button>
+            </div>
+          </div>
+          <p class="slot-map-hint">
+            Рядок = позиції <code>≡ s (mod k)</code>. При зміні k — спочатку весь s0, потім s1, …
           </p>
-          <div class="print-stream" id="printStream"></div>
-        </div>
-        <div class="view-box">
-          <h3>Класи лишків · позиції ≡ s (mod k)</h3>
-          <div class="residues" id="residues"></div>
-        </div>
+          <div class="slot-svg-wrap">
+            <svg class="slot-svg" id="slotSvg" role="listbox" aria-label="Слоти за модулем k"></svg>
+          </div>
+        </aside>
       </div>
     </section>
 
-    <section class="panel">
-      <h2>2. Part 1 vs Part 2</h2>
+    <section class="panel panel-secondary" id="partPanel">
+      <h2>Частина 1 і частина 2</h2>
       <p class="hint">
-        Part 1 — сума мінімальних k для кожного рядка окремо.
-        Part 2 — ті самі рядки склеєні в один баркод (переноси ігноруються).
+        Частина 1 — сума найкоротших k по кожному рядку.
+        Частина 2 — ті самі рядки склеєні в один штрихкод.
+        Клік по рядку підставляє його в модель (без стрибка сторінки).
       </p>
 
       <div class="mode-tabs">
         <button type="button" class="active" data-corpus="story">Приклад зі задачі</button>
-        <button type="button" data-corpus="local">example.txt з репо</button>
+        <button type="button" data-corpus="local">example.txt</button>
+        <button type="button" id="loadCombined">Склеєний штрихкод у модель</button>
+        <button type="button" id="toggleAnswers" aria-pressed="false">Показати відповіді</button>
       </div>
 
       <div class="compare">
         <div>
-          <h3 style="margin:0 0 0.5rem;font-size:0.95rem;color:var(--steel)">Рядки (клік → у модель вище)</h3>
+          <h3 style="margin:0 0 0.5rem;font-size:0.95rem;color:var(--steel)">Рядки</h3>
           <div class="lines" id="lineList"></div>
         </div>
-        <div class="insight">
-          <div class="mark">Σ</div>
-          <div>
-            <p style="margin:0 0 0.75rem;color:var(--muted)">
-              Одна й та сама перевірка <code>isValid(barcode, k)</code>.
-              Різниця лише в тому, <em>що</em> подаємо на вхід.
-            </p>
-            <div class="totals">
-              <div class="total-card">
-                <div class="label">Part 1 · сума по рядках</div>
-                <div class="num" id="part1Total">—</div>
-              </div>
-              <div class="total-card">
-                <div class="label">Part 2 · склеєний баркод</div>
-                <div class="num" id="part2Total">—</div>
-              </div>
+        <div>
+          <div class="totals">
+            <div class="total-card">
+              <div class="label">Частина 1</div>
+              <div class="glyph">Σ</div>
+              <div class="num" id="part1Total">—</div>
             </div>
-            <p class="hint" style="margin-top:0.75rem" id="combinedPreview"></p>
+            <div class="total-card">
+              <div class="label">Частина 2</div>
+              <div class="glyph">⨝</div>
+              <div class="num" id="part2Total">—</div>
+            </div>
           </div>
+          <p class="hint" style="margin-top:0.75rem" id="combinedPreview"></p>
         </div>
       </div>
     </section>
 
-    <section class="panel">
-      <h2>3. Як це виглядає в коді</h2>
-      <p class="hint">
-        Перебір k від 1…n. Для кожного слота — кроком k по баркоду, ігноруючи <code>?</code>;
-        після <code>dedup</code> має лишитися ≤ 1 кольору. Перше валідне k — відповідь.
-      </p>
-<pre class="algo"><span class="cm">// day04.rs · get_min_program_length</span>
+    <section class="panel panel-secondary" id="codePanel">
+      <h2>Код · get_min_program_length</h2>
+      <p class="hint">Підсвічений <code>len</code> — це поточне k у моделі вище.</p>
+<pre class="algo" id="algoBlock"><span class="cm">// day04.rs</span>
 (1..=barcode.len())
-  .find(|<span class="hl">&amp;len</span>| {
+  .find(|<span class="hl" id="algoLen">&amp;len</span>| {
     (0..len).all(|pos| {
       barcode[pos..]
         .iter()
@@ -747,13 +1075,16 @@
     </section>
 
     <footer class="note">
-      Explorable model · AoC 2026 Day 4 · без слайдів «далі» — крути k, поки не побачиш, чому відповідь саме така.
+      Режим розповіді ввімкнено за замовчуванням · локальний GSAP · AoC 2026 Day 4
     </footer>
   </div>
 
+<script src="./vendor/gsap.min.js"></script>
 <script>
-const COLORS = {
-  r: "c-r", o: "c-o", y: "c-y", g: "c-g", b: "c-b", v: "c-v"
+const COLORS = { r: "c-r", o: "c-o", y: "c-y", g: "c-g", b: "c-b", v: "c-v" };
+const HEX = {
+  r: "#c43d8a", o: "#e07a2f", y: "#c9a000", g: "#3a9b5c", b: "#3a6ea5", v: "#7a4ea3",
+  free: "#cfd7df", badInk: "#5c2b12", okInk: "#173a5e", muted: "#5a6a7a", rust: "#c45c26",
 };
 
 const PRESETS = [
@@ -766,60 +1097,64 @@ const PRESETS = [
 ];
 
 const CORPUS = {
-  story: [
-    "rgbrgbrgbr",
-    "?rv",
-    "o??v???y",
-    "??bg?v??",
-    "??b?????",
-    "???",
-  ],
+  story: ["rgbrgbrgbr", "?rv", "o??v???y", "??bg?v??", "??b?????", "???"],
   local: [
-    "rro??",
-    "?g",
-    "?g???",
-    "??r?????",
-    "??g?",
-    "??",
-    "yy?v?o",
-    "???v",
-    "b?g??",
-    "?y??v?or",
-    "????r?o",
-    "??",
-    "?????",
-    "?r??v?r",
+    "rro??", "?g", "?g???", "??r?????", "??g?", "??", "yy?v?o", "???v",
+    "b?g??", "?y??v?or", "????r?o", "??", "?????", "?r??v?r",
   ],
+};
+
+const hasGsap = typeof gsap !== "undefined";
+const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const DUR = { flash: 0.12, quick: 0.22, normal: 0.3 };
+const EASE = "power2.out";
+/** Повільніші таймінги саме для deal-анімації слотів (щоб встигнути подумати) */
+const SLOT_DUR = {
+  gather: 0.55,
+  gatherStagger: 0.1,
+  spread: 0.75,
+  cutsIn: 0.7,
+  holdCuts: 1.0,
+  deal: 0.85,           // політ з колоди (вбік → вниз → вздовж → вхід справа)
+  dealBeat: 0.16,       // коротка пауза з напрямною перед стартом
+  dealStaggerCap: 0.2,  // макс. крок між «картами» в роздачі
+  dealStaggerMin: 0.09,
+  rowsIn: 0.55,
+  pilePreview: 0.28,    // підсвітка s0…s(k-1) перед роздачею
+  holdBeforeDeal: 0.7,
+  deckFade: 0.55,
+  liftUp: 0.9,
+  ease: "power2.inOut",
 };
 
 function sanitize(raw) {
   return [...raw.toLowerCase()].filter((c) => "roygbv?".includes(c)).join("");
 }
 
-function slotColors(barcode, k) {
-  const slots = Array.from({ length: k }, () => []);
-  for (let i = 0; i < barcode.length; i++) {
-    const ch = barcode[i];
-    if (ch !== "?") slots[i % k].push({ i, ch });
-  }
-  return slots;
-}
-
 function isValid(barcode, k) {
   if (k < 1 || k > barcode.length) return false;
-  const slots = slotColors(barcode, k);
-  return slots.every((entries) => {
-    const set = new Set(entries.map((e) => e.ch));
-    return set.size <= 1;
-  });
+  for (let s = 0; s < k; s++) {
+    const seen = new Set();
+    for (let i = s; i < barcode.length; i += k) {
+      const ch = barcode[i];
+      if (ch !== "?") seen.add(ch);
+    }
+    if (seen.size > 1) return false;
+  }
+  return true;
 }
 
 function minK(barcode) {
   if (!barcode.length) return 0;
-  for (let k = 1; k <= barcode.length; k++) {
-    if (isValid(barcode, k)) return k;
-  }
+  for (let k = 1; k <= barcode.length; k++) if (isValid(barcode, k)) return k;
   return barcode.length;
+}
+
+function conflictK(barcode) {
+  const mk = minK(barcode);
+  if (!barcode.length) return 1;
+  if (mk > 1) return mk - 1;
+  return barcode.length; // all shorter are valid; show full length as non-minimal if possible
 }
 
 function programFor(barcode, k) {
@@ -828,11 +1163,13 @@ function programFor(barcode, k) {
   for (let s = 0; s < k; s++) {
     const seen = new Set();
     for (let i = s; i < barcode.length; i += k) {
-      const ch = barcode[i];
-      if (ch !== "?") seen.add(ch);
+      if (barcode[i] !== "?") seen.add(barcode[i]);
     }
-    if (seen.size === 1) prog[s] = [...seen][0];
-    else if (seen.size > 1) conflict[s] = true;
+    if (seen.size >= 1) {
+      // перший відомий колір у порядку баркоду (і при конфлікті)
+      prog[s] = [...seen][0];
+      if (seen.size > 1) conflict[s] = true;
+    }
   }
   return { prog, conflict };
 }
@@ -845,214 +1182,1142 @@ const el = {
   kStatus: document.getElementById("kStatus"),
   cells: document.getElementById("barcodeCells"),
   program: document.getElementById("programView"),
-  residues: document.getElementById("residues"),
+  slotSvg: document.getElementById("slotSvg"),
   stream: document.getElementById("printStream"),
   findMin: document.getElementById("findMin"),
   lineList: document.getElementById("lineList"),
   part1: document.getElementById("part1Total"),
   part2: document.getElementById("part2Total"),
   combined: document.getElementById("combinedPreview"),
+  algoLen: document.getElementById("algoLen"),
 };
 
-let currentK = 3;
-let animatePrint = true;
+let currentK = 2;
+let currentCorpus = "story";
+let combinedBarcode = "";
+let focusSlot = 0; // один розкритий клас лишку
+let firstRender = true;
+let lastStatusKey = "";
+let lastKShown = null;
+let searching = false;
+let scrubbing = false;
+let statusGen = 0;
+let lastSlotMapK = null;
+let slotAnimToken = 0;
+let slotSvgCells = new Map(); // i -> <g.slot-cell>
 
 PRESETS.forEach((p) => {
   const b = document.createElement("button");
   b.type = "button";
   b.textContent = p.label;
-  b.addEventListener("click", () => {
-    el.input.value = p.value;
-    setBarcode(p.value, true);
-  });
+  b.addEventListener("click", () => setBarcode(p.value, { preferConflict: true, entrance: true }));
   el.presets.appendChild(b);
 });
 
-function setBarcode(raw, snapToMin) {
-  const barcode = sanitize(raw);
-  el.input.value = barcode;
-  el.kRange.max = Math.max(1, barcode.length);
-  if (snapToMin) {
-    currentK = minK(barcode) || 1;
-  } else {
-    currentK = Math.min(Math.max(1, currentK), Math.max(1, barcode.length));
+function tween(targets, vars) {
+  if (!hasGsap || reduceMotion()) {
+    if (vars.onComplete) vars.onComplete();
+    return null;
   }
-  el.kRange.value = currentK;
-  render();
+  return gsap.to(targets, vars);
 }
 
-function render() {
+function setMany(targets, vars) {
+  if (!hasGsap) return;
+  gsap.set(targets, vars);
+}
+
+function animateIn(nodes) {
+  const list = [...nodes];
+  if (!list.length) return;
+  if (!hasGsap || reduceMotion() || firstRender) {
+    setMany(list, { opacity: 1, scale: 1, y: 0 });
+    return;
+  }
+  gsap.fromTo(list, { opacity: 0, scale: 0.88, y: 5 }, {
+    opacity: 1, scale: 1, y: 0, duration: DUR.normal, stagger: 0.025, ease: EASE, overwrite: "auto",
+  });
+}
+
+function setBarcode(raw, opts = {}) {
+  const barcode = sanitize(raw);
+  if (el.input.value !== barcode) {
+    const start = el.input.selectionStart;
+    const end = el.input.selectionEnd;
+    const before = sanitize(el.input.value.slice(0, start || 0)).length;
+    el.input.value = barcode;
+    if (document.activeElement === el.input) {
+      try { el.input.setSelectionRange(before, before + Math.max(0, (end || 0) - (start || 0))); } catch (_) {}
+    }
+  }
+  el.kRange.max = Math.max(1, barcode.length || 1);
+  if (opts.preferConflict) currentK = conflictK(barcode) || 1;
+  else if (opts.snapMin) currentK = minK(barcode) || 1;
+  else currentK = Math.min(Math.max(1, currentK), Math.max(1, barcode.length || 1));
+  el.kRange.value = currentK;
+  render({ entrance: Boolean(opts.entrance) });
+}
+
+function nudgeK(delta) {
+  if (searching) return;
   const barcode = sanitize(el.input.value);
-  const k = Number(el.kRange.value);
-  currentK = k;
-  el.kValue.textContent = String(k);
+  const next = Math.min(Math.max(1, currentK + delta), Math.max(1, barcode.length || 1));
+  if (next === currentK) return;
+  currentK = next;
+  el.kRange.value = next;
+  render({ entrance: false });
+}
 
-  const valid = barcode.length > 0 && isValid(barcode, k);
-  el.kStatus.className = "status " + (valid ? "ok" : "bad");
-  el.kStatus.querySelector(".txt").textContent = valid
-    ? "узгоджено з баркодом"
-    : "конфлікт у слотах";
+function setStatus(valid, isMinimal) {
+  const txt = el.kStatus.querySelector(".txt");
+  const mark = el.kStatus.querySelector(".mark");
+  let key, label, cls, glyph;
+  if (!valid) {
+    key = "bad"; label = "конфлікт у слотах"; cls = "bad"; glyph = "×";
+  } else if (isMinimal) {
+    key = "min"; label = "мінімальне k"; cls = "minimal"; glyph = "★";
+  } else {
+    key = "ok"; label = "підходить, довше за мін."; cls = "ok"; glyph = "✓";
+  }
+  el.kStatus.className = "status " + cls;
+  const gen = ++statusGen;
+  const color = cls === "bad" ? HEX.badInk : cls === "minimal" ? HEX.rust : HEX.okInk;
 
-  const { prog, conflict } = programFor(barcode, k);
-  const conflictIdx = new Set();
-  for (let i = 0; i < barcode.length; i++) {
-    if (conflict[i % k]) conflictIdx.add(i);
+  if (!hasGsap || reduceMotion() || firstRender || lastStatusKey === key) {
+    txt.textContent = label;
+    mark.textContent = glyph;
+    el.kStatus.style.color = color;
+    lastStatusKey = key;
+    return;
   }
 
-  el.cells.innerHTML = "";
-  [...barcode].forEach((ch, i) => {
-    const cell = document.createElement("div");
-    cell.className = "cell";
-    if (ch === "?") cell.classList.add("wild");
-    if (conflictIdx.has(i)) cell.classList.add("conflict");
-    else if (valid) cell.classList.add("ok-slot");
+  lastStatusKey = key;
+  tween(el.kStatus, { color, duration: DUR.quick, overwrite: "auto" });
+  tween(txt, {
+    opacity: 0, y: -4, duration: DUR.flash, overwrite: "auto",
+    onComplete: () => {
+      if (gen !== statusGen) return;
+      txt.textContent = label;
+      mark.textContent = glyph;
+      tween(txt, { opacity: 1, y: 0, duration: DUR.quick, ease: EASE, overwrite: "auto" });
+    },
+  });
+}
 
-    const sw = document.createElement("div");
-    sw.className = "swatch" + (ch === "?" ? "" : " " + COLORS[ch]);
-    sw.textContent = ch;
-    const idx = document.createElement("div");
-    idx.className = "idx";
-    idx.textContent = i;
-    const slot = document.createElement("div");
-    slot.className = "slot";
-    slot.textContent = "s" + (i % k);
-    cell.append(sw, idx, slot);
+function setKValue(k) {
+  el.kValue.textContent = String(k);
+  if (el.algoLen) {
+    el.algoLen.textContent = `&len /* k=${k} */`;
+    el.algoLen.classList.add("live");
+  }
+  if (lastKShown === k || !hasGsap || reduceMotion() || firstRender || scrubbing) {
+    lastKShown = k;
+    return;
+  }
+  lastKShown = k;
+  gsap.fromTo(el.kValue, { scale: 1.12 }, { scale: 1, duration: DUR.normal, ease: "back.out(1.8)", overwrite: "auto" });
+}
+
+function createCell() {
+  const cell = document.createElement("div");
+  cell.className = "cell";
+  cell.innerHTML = '<div class="swatch"></div><div class="idx"></div><div class="slot"></div>';
+  cell.addEventListener("mouseenter", () => setFocusSlot(Number(cell.dataset.slot)));
+  cell.addEventListener("focus", () => setFocusSlot(Number(cell.dataset.slot)));
+  cell.tabIndex = 0;
+  return cell;
+}
+
+function syncCells(barcode, k, valid, conflict, isMinimal) {
+  const n = barcode.length;
+  while (el.cells.children.length > n) el.cells.lastElementChild.remove();
+  const added = [];
+  while (el.cells.children.length < n) {
+    const cell = createCell();
     el.cells.appendChild(cell);
+    added.push(cell);
+  }
+
+  [...barcode].forEach((ch, i) => {
+    const cell = el.cells.children[i];
+    const sw = cell.querySelector(".swatch");
+    const slot = i % k;
+    const slotConflict = conflict[slot];
+    // only known clashing letters get conflict cue; ? stays neutral unless whole slot ok/minimal
+    const showConflict = slotConflict && ch !== "?";
+    const state = showConflict ? "conflict" : valid ? (isMinimal ? "minimal" : "ok") : "neutral";
+
+    cell.dataset.slot = String(slot);
+    cell.classList.toggle("wild", ch === "?");
+    cell.classList.toggle("conflict", showConflict);
+    cell.classList.toggle("ok-slot", state === "ok");
+    cell.classList.toggle("minimal-slot", state === "minimal");
+    cell.classList.toggle("slot-hot", focusSlot === slot);
+
+    if (ch === "?") {
+      sw.className = "swatch";
+      sw.textContent = "?";
+    } else {
+      sw.className = "swatch " + COLORS[ch];
+      sw.textContent = ch;
+    }
+    cell.querySelector(".idx").textContent = i;
+    const slotText = "s" + slot;
+    const slotEl = cell.querySelector(".slot");
+    if (slotEl.textContent !== slotText) slotEl.textContent = slotText;
   });
 
-  el.program.innerHTML = "";
-  for (let s = 0; s < k; s++) {
+  if (added.length) animateIn(added);
+}
+
+function syncProgram(prog, conflict, k) {
+  while (el.program.children.length > k) el.program.lastElementChild.remove();
+  const added = [];
+  while (el.program.children.length < k) {
     const inst = document.createElement("div");
     inst.className = "inst";
-    if (conflict[s]) {
-      inst.classList.add("conflict-slot");
-      inst.style.background = "var(--bad)";
-      inst.textContent = "!";
-      inst.title = "різні відомі кольори в цьому слоті";
-    } else if (prog[s]) {
+    inst.tabIndex = 0;
+    inst.addEventListener("mouseenter", () => setFocusSlot(Number(inst.dataset.slot)));
+    inst.addEventListener("click", () => setFocusSlot(Number(inst.dataset.slot)));
+    el.program.appendChild(inst);
+    added.push(inst);
+  }
+
+  for (let s = 0; s < k; s++) {
+    const inst = el.program.children[s];
+    inst.dataset.slot = String(s);
+    let bg, color = "#fff", text, title = "";
+    inst.className = "inst" + (focusSlot === s ? " slot-hot" : "");
+    if (prog[s]) {
       inst.classList.add(COLORS[prog[s]]);
-      inst.textContent = prog[s];
+      bg = HEX[prog[s]]; text = prog[s];
+      if (prog[s] === "y") color = "#2a2200";
+      if (conflict[s]) {
+        inst.classList.add("conflict-slot");
+        title = "конфлікт: показано перший відомий колір слота";
+      }
     } else {
       inst.classList.add("free");
-      inst.textContent = "·";
-      inst.title = "вільний слот (можна будь-який колір)";
+      bg = HEX.free; color = HEX.muted; text = "·"; title = "вільний слот";
     }
-    el.program.appendChild(inst);
+    inst.title = title;
+    inst.textContent = text;
+    if (!hasGsap || reduceMotion() || firstRender || scrubbing || added.includes(inst)) {
+      inst.style.backgroundColor = bg;
+      inst.style.color = color;
+    } else {
+      tween(inst, { backgroundColor: bg, color, duration: DUR.normal, ease: EASE, overwrite: "auto" });
+    }
   }
+  if (added.length && !scrubbing) animateIn(added);
+}
 
-  el.residues.innerHTML = "";
+function slotKnown(barcode, k, s) {
+  const known = [];
+  const positions = [];
+  for (let i = s; i < barcode.length; i += k) {
+    positions.push({ i, ch: barcode[i] });
+    if (barcode[i] !== "?") known.push(barcode[i]);
+  }
+  const uniq = new Set(known);
+  return { positions, ok: uniq.size <= 1, conflict: uniq.size > 1 };
+}
+
+function pickDefaultFocus(barcode, k) {
   for (let s = 0; s < k; s++) {
-    const row = document.createElement("div");
-    row.className = "res-row";
-    const label = document.createElement("div");
-    label.className = "res-label";
-    label.textContent = "s" + s;
-    const cells = document.createElement("div");
-    cells.className = "res-cells";
-    const known = new Set();
-    for (let i = s; i < barcode.length; i += k) {
-      const ch = barcode[i];
-      const tick = document.createElement("i");
-      if (ch === "?") {
-        tick.className = "q";
-        tick.textContent = "?";
-      } else {
-        tick.className = COLORS[ch];
-        tick.textContent = ch;
-        known.add(ch);
-      }
-      cells.appendChild(tick);
+    if (slotKnown(barcode, k, s).conflict) return s;
+  }
+  return 0;
+}
+
+const SLOT_SVG = {
+  CELL: 22,
+  GAP: 4,
+  CUT: 12,
+  LABEL: 34,
+  VERDICT: 78,
+  PAD: 10,
+  ROW_H: 34,
+  ROW_GAP: 6,
+};
+
+function slotMetrics(n, k, mode) {
+  const m = SLOT_SVG;
+  if (mode === "ribbon") {
+    const cutCount = n <= 1 ? 0 : Math.floor((n - 1) / k);
+    const w = m.PAD * 2 + n * m.CELL + Math.max(0, n - 1) * m.GAP + cutCount * m.CUT;
+    const h = m.PAD * 2 + m.CELL + 10;
+    return { ...m, w, h, n, k, mode };
+  }
+  const maxCells = Math.ceil(n / Math.max(1, k));
+  const w = m.PAD * 2 + m.LABEL + maxCells * m.CELL + Math.max(0, maxCells - 1) * m.GAP + m.VERDICT;
+  const h = m.PAD * 2 + k * m.ROW_H + Math.max(0, k - 1) * m.ROW_GAP;
+  return { ...m, w, h, n, k, mode };
+}
+
+function slotCellXY(i, m) {
+  if (m.mode === "ribbon") {
+    const cutsBefore = Math.floor(i / m.k);
+    const y0 = m.deckY ?? m.PAD;
+    return {
+      x: m.PAD + i * (m.CELL + m.GAP) + cutsBefore * m.CUT,
+      y: y0 + 4,
+    };
+  }
+  const s = i % m.k;
+  const j = Math.floor(i / m.k);
+  const y0 = m.rowY0 ?? m.PAD;
+  return {
+    x: m.PAD + m.LABEL + j * (m.CELL + m.GAP),
+    y: y0 + s * (m.ROW_H + m.ROW_GAP) + (m.ROW_H - m.CELL) / 2,
+  };
+}
+
+function slotCutGeom(cutIndex, m) {
+  // cutIndex = 1,2,... means before cell cutIndex*k
+  const i = cutIndex * m.k;
+  const { x, y } = slotCellXY(i, m);
+  const cx = x - m.CUT / 2;
+  return { x1: cx, y1: y - 2, x2: cx, y2: y + m.CELL + 2 };
+}
+
+function svgEl(name, attrs = {}) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", name);
+  Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, String(v)));
+  return node;
+}
+
+function paintSlotCell(g, ch) {
+  const rect = g.querySelector("rect");
+  const text = g.querySelector("text");
+  if (ch === "?") {
+    rect.setAttribute("fill", "#d5dde5");
+    text.setAttribute("fill", HEX.muted);
+    text.textContent = "?";
+  } else {
+    rect.setAttribute("fill", HEX[ch]);
+    text.setAttribute("fill", ch === "y" ? "#2a2200" : "#fff");
+    text.textContent = ch;
+  }
+}
+
+function ensureSlotCell(i, ch, layer) {
+  let g = slotSvgCells.get(i);
+  if (!g) {
+    g = svgEl("g", { class: "slot-cell", "data-i": i });
+    g.appendChild(svgEl("rect", { width: SLOT_SVG.CELL, height: SLOT_SVG.CELL, rx: 2 }));
+    g.appendChild(svgEl("text", {
+      x: SLOT_SVG.CELL / 2,
+      y: SLOT_SVG.CELL / 2 + 4,
+      "text-anchor": "middle",
+    }));
+    slotSvgCells.set(i, g);
+  }
+  paintSlotCell(g, ch);
+  layer.appendChild(g);
+  return g;
+}
+
+function setSvgView(m, { lockWrap = false } = {}) {
+  const w = Math.max(m.w, 120);
+  const h = Math.max(m.h, 48);
+  el.slotSvg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  el.slotSvg.setAttribute("preserveAspectRatio", "xMinYMin meet");
+
+  const wrap = el.slotSvg.parentElement;
+  const wrapW = Math.max(wrap?.clientWidth || 0, 200);
+  const pxH = Math.round(wrapW * (h / w));
+  el.slotSvg.style.height = `${pxH}px`;
+
+  if (wrap) {
+    if (lockWrap) {
+      wrap.classList.add("is-animating");
+      wrap.style.height = `${pxH}px`;
+      wrap.style.minHeight = `${pxH}px`;
+    } else {
+      wrap.classList.remove("is-animating");
+      wrap.style.height = "";
+      wrap.style.minHeight = "";
     }
-    const verdict = document.createElement("div");
-    verdict.className = "res-verdict " + (known.size <= 1 ? "ok" : "bad");
-    verdict.textContent = known.size <= 1 ? "OK" : "CONFLICT";
-    row.append(label, cells, verdict);
-    el.residues.appendChild(row);
+  }
+}
+
+function slotDealCanvas(n, k, prevK) {
+  const m = SLOT_SVG;
+  const ribbon = slotMetrics(n, k, "ribbon");
+  const rowsM = slotMetrics(n, k, "rows");
+  const prevRows = slotMetrics(n, prevK || k, "rows");
+  const gatherW = m.PAD * 2 + n * m.CELL + Math.max(0, n - 1) * m.GAP;
+  const gatherH = m.PAD * 2 + m.CELL + 10;
+  // Колода зверху, класи лишків — строго нижче
+  const deckY = m.PAD;
+  const deckBand = m.PAD + m.CELL + 18;
+  const deckGap = 22;
+  const rowY0 = deckBand + deckGap;
+  const stackedRows = { ...rowsM, rowY0 };
+  const stackedH = rowY0 + k * m.ROW_H + Math.max(0, k - 1) * m.ROW_GAP + m.PAD;
+  return {
+    ribbon: { ...ribbon, deckY },
+    rowsM,
+    stackedRows,
+    deckBand,
+    deckGap,
+    rowY0,
+    gatherM: { ...ribbon, CUT: 0, deckY, w: gatherW, h: gatherH },
+    stable: {
+      w: Math.max(ribbon.w, rowsM.w, gatherW, prevRows.w),
+      h: Math.max(stackedH, prevRows.h, ribbon.h) + 12,
+    },
+  };
+}
+
+function clearSlotSvgLayers() {
+  el.slotSvg.innerHTML = "";
+  const deck = svgEl("g", { id: "slotDeck-колода" });
+  const rows = svgEl("g", { id: "slotRows" });
+  const cuts = svgEl("g", { id: "slotCuts" });
+  const trails = svgEl("g", { id: "slotTrails" });
+  const cells = svgEl("g", { id: "slotCells" });
+  el.slotSvg.append(deck, rows, cuts, trails, cells);
+  return { deck, rows, cuts, trails, cells };
+}
+
+function ensureDeckLayer(layers) {
+  let deck = el.slotSvg.querySelector("#slotDeck-колода");
+  if (!deck) {
+    deck = svgEl("g", { id: "slotDeck-колода" });
+    el.slotSvg.insertBefore(deck, el.slotSvg.firstChild);
+  }
+  layers.deck = deck;
+  return deck;
+}
+
+function buildDeckBand(stable, deckBand, deckLayer) {
+  deckLayer.innerHTML = "";
+  const band = svgEl("rect", {
+    id: "slotDeckBand-колода",
+    class: "slot-deck-band",
+    x: SLOT_SVG.PAD / 2,
+    y: SLOT_SVG.PAD / 2,
+    width: Math.max(stable.w - SLOT_SVG.PAD, 80),
+    height: deckBand - SLOT_SVG.PAD / 2,
+    rx: 3,
+  });
+  deckLayer.append(band);
+  return { band };
+}
+
+function cellPosNow(g) {
+  if (hasGsap) {
+    return {
+      x: Number(gsap.getProperty(g, "x")) || 0,
+      y: Number(gsap.getProperty(g, "y")) || 0,
+    };
+  }
+  const t = g.getAttribute("transform") || "";
+  const m = /translate\(\s*([-\d.]+)[ ,]+([-\d.]+)\s*\)/.exec(t);
+  return m ? { x: Number(m[1]), y: Number(m[2]) } : { x: 0, y: 0 };
+}
+
+function ensureTrailsLayer(layers) {
+  let trails = el.slotSvg.querySelector("#slotTrails");
+  if (!trails) {
+    trails = svgEl("g", { id: "slotTrails" });
+    const cells = el.slotSvg.querySelector("#slotCells");
+    if (cells) el.slotSvg.insertBefore(trails, cells);
+    else el.slotSvg.appendChild(trails);
+  }
+  layers.trails = trails;
+  return trails;
+}
+
+function dealStaggerFor(n) {
+  return Math.min(
+    SLOT_DUR.dealStaggerCap,
+    Math.max(SLOT_DUR.dealStaggerMin, 2.1 / Math.max(n, 1))
+  );
+}
+
+function pulseSlotRow(rowsLayer, s) {
+  const bg = rowsLayer?.querySelector(`.slot-row-g[data-slot="${s}"] .row-bg`);
+  if (!bg || !hasGsap) return;
+  gsap.fromTo(
+    bg,
+    { attr: { "stroke-width": 2 } },
+    {
+      attr: { "stroke-width": 3.75 },
+      duration: 0.18,
+      yoyo: true,
+      repeat: 1,
+      ease: "power1.out",
+      overwrite: "auto",
+    }
+  );
+}
+
+/** Підсвітити купки s0…s(k-1) по черзі — «ось куди роздаватимемо» */
+async function previewPiles(rowsLayer, k) {
+  if (!rowsLayer || k < 1) return;
+  const tl = gsap.timeline();
+  for (let s = 0; s < k; s++) {
+    tl.call(() => pulseSlotRow(rowsLayer, s), null, s * SLOT_DUR.pilePreview);
+  }
+  tl.to({}, { duration: SLOT_DUR.pilePreview });
+  await waitTl(tl);
+}
+
+/**
+ * Роздача / збір по черзі.
+ * Роздача з колоди: увесь s0 (до останнього на місці), потім s1, …
+ * Інші класи лишаються в колоді, доки попередній клас не завершився.
+ * Траєкторія — пряма лінія до свого місця.
+ */
+async function dealCellsInOrder(flights, {
+  k,
+  rowsLayer = null,
+  trailsLayer = null,
+  duration = SLOT_DUR.deal,
+  beat = SLOT_DUR.dealBeat,
+  stagger = null,
+  ease = "power2.inOut",
+  pulseRows = true,
+  deckDeal = false,
+} = {}) {
+  const sorted = [...flights].sort((a, b) => {
+    if (deckDeal && k > 0) {
+      const sa = a.i % k;
+      const sb = b.i % k;
+      if (sa !== sb) return sa - sb;
+    }
+    return a.i - b.i;
+  });
+  const step = stagger ?? dealStaggerFor(sorted.length);
+  const c = SLOT_SVG.CELL / 2;
+
+  if (trailsLayer) trailsLayer.innerHTML = "";
+  const guide = trailsLayer
+    ? svgEl("line", { class: "slot-deal-guide", opacity: 0 })
+    : null;
+  if (guide) trailsLayer.appendChild(guide);
+
+  async function runBatch(batch) {
+    if (!batch.length) return;
+    const tl = gsap.timeline({ defaults: { overwrite: "auto" } });
+    batch.forEach(({ g, x, y, i }, idx) => {
+      if (!g) return;
+      const t0 = idx * step;
+      const s = k ? i % k : 0;
+
+      tl.call(() => {
+        const from = cellPosNow(g);
+        if (guide) {
+          guide.setAttribute("x1", String(from.x + c));
+          guide.setAttribute("y1", String(from.y + c));
+          guide.setAttribute("x2", String(x + c));
+          guide.setAttribute("y2", String(y + c));
+          gsap.fromTo(guide, { opacity: 0 }, { opacity: 0.7, duration: 0.08, overwrite: "auto" });
+        }
+        if (pulseRows && rowsLayer) pulseSlotRow(rowsLayer, s);
+        if (g.parentNode) g.parentNode.appendChild(g);
+      }, null, t0);
+
+      tl.to(g, { x, y, duration, ease }, t0 + beat);
+
+      if (guide) {
+        tl.to(guide, { opacity: 0, duration: 0.1, ease: "power1.in" }, t0 + beat + duration * 0.85);
+      }
+    });
+    await waitTl(tl);
   }
 
-  el.stream.innerHTML = "";
-  if (animatePrint && barcode.length) {
-    const fill = prog.map((c, s) => (conflict[s] ? "!" : c || "·"));
+  if (deckDeal && k > 0) {
+    for (let s = 0; s < k; s++) {
+      const batch = sorted.filter((f) => f.i % k === s);
+      await runBatch(batch);
+    }
+  } else {
+    await runBatch(sorted);
+  }
+
+  if (trailsLayer) trailsLayer.innerHTML = "";
+}
+
+function buildSlotRowsLayer(barcode, k, m, rowsLayer) {
+  rowsLayer.innerHTML = "";
+  const y0 = m.rowY0 ?? m.PAD;
+  for (let s = 0; s < k; s++) {
+    const info = slotKnown(barcode, k, s);
+    const y = y0 + s * (m.ROW_H + m.ROW_GAP);
+    const g = svgEl("g", { class: "slot-row-g", "data-slot": s, role: "option" });
+    const cls = (info.conflict ? "bad" : "ok") + (focusSlot === s ? " active" : "");
+    const bg = svgEl("rect", {
+      class: `row-bg ${cls}`,
+      x: m.PAD / 2,
+      y,
+      width: m.w - m.PAD,
+      height: m.ROW_H,
+      rx: 2,
+    });
+    bg.addEventListener("click", () => setFocusSlot(s));
+    const sid = svgEl("text", { class: "sid", x: m.PAD + 4, y: y + m.ROW_H / 2 + 4 });
+    sid.textContent = "s" + s;
+    const verdict = svgEl("text", {
+      class: `verdict ${info.ok ? "ok" : "bad"}`,
+      x: m.w - m.PAD / 2 - 4,
+      y: y + m.ROW_H / 2 + 4,
+      "text-anchor": "end",
+    });
+    verdict.textContent = info.ok ? "ок" : "конфлікт";
+    g.append(bg, sid, verdict);
+    rowsLayer.appendChild(g);
+  }
+}
+
+function buildSlotCuts(k, n, m, cutsLayer, { visible = false } = {}) {
+  cutsLayer.innerHTML = "";
+  const nodes = [];
+  const ribbon = { ...m, mode: "ribbon", k, n };
+  for (let c = 1; c * k < n; c++) {
+    const g = slotCutGeom(c, ribbon);
+    const line = svgEl("line", {
+      class: "slot-cut",
+      x1: g.x1, y1: g.y1, x2: g.x2, y2: g.y2,
+      opacity: visible ? 1 : 0,
+    });
+    cutsLayer.appendChild(line);
+    nodes.push(line);
+  }
+  return nodes;
+}
+
+function setSlotCellXY(g, x, y) {
+  if (hasGsap) gsap.set(g, { x, y });
+  else g.setAttribute("transform", `translate(${x},${y})`);
+}
+
+function placeSlotCells(barcode, m, cellsLayer) {
+  const kept = new Set();
+  const newborn = [];
+  for (let i = 0; i < barcode.length; i++) {
+    kept.add(i);
+    const had = slotSvgCells.has(i);
+    const g = ensureSlotCell(i, barcode[i], cellsLayer);
+    const { x, y } = slotCellXY(i, m);
+    if (!had) newborn.push(g);
+    if (hasGsap) gsap.killTweensOf(g);
+    setSlotCellXY(g, x, y);
+  }
+  slotSvgCells.forEach((g, i) => {
+    if (kept.has(i)) return;
+    if (hasGsap) gsap.killTweensOf(g);
+    g.remove();
+    slotSvgCells.delete(i);
+  });
+  return newborn;
+}
+
+function syncSlotSvgHighlight() {
+  if (!el.slotSvg) return;
+  el.slotSvg.querySelectorAll(".slot-row-g").forEach((g) => {
+    const s = Number(g.dataset.slot);
+    const bg = g.querySelector(".row-bg");
+    if (!bg) return;
+    bg.classList.toggle("active", s === focusSlot);
+  });
+}
+
+function waitTl(tl) {
+  return new Promise((resolve) => {
+    if (!tl || tl.duration() === 0) {
+      resolve();
+      return;
+    }
+    tl.eventCallback("onComplete", resolve);
+  });
+}
+
+async function animateSlotSvgDeal(barcode, k, prevK) {
+  const token = ++slotAnimToken;
+  const alive = () => token === slotAnimToken;
+  const n = barcode.length;
+  let layers = {
+    deck: el.slotSvg.querySelector("#slotDeck-колода"),
+    rows: el.slotSvg.querySelector("#slotRows"),
+    cuts: el.slotSvg.querySelector("#slotCuts"),
+    trails: el.slotSvg.querySelector("#slotTrails"),
+    cells: el.slotSvg.querySelector("#slotCells"),
+  };
+  if (!layers.rows || !layers.cuts || !layers.cells) {
+    layers = clearSlotSvgLayers();
+  }
+  ensureDeckLayer(layers);
+  ensureTrailsLayer(layers);
+
+  const { ribbon, rowsM, stackedRows, gatherM, stable, deckBand, rowY0 } =
+    slotDealCanvas(n, k, prevK);
+  setSvgView(stable, { lockWrap: true });
+
+  layers.rows.innerHTML = "";
+  layers.cuts.innerHTML = "";
+  layers.trails.innerHTML = "";
+  gsap.set(layers.rows, { y: 0, opacity: 1 });
+
+  const ease = SLOT_DUR.ease;
+  buildDeckBand(stable, deckBand, layers.deck);
+  gsap.set(layers.deck, { opacity: 1 });
+
+  // ——— 1) Зібрати колоду зверху ———
+  const gatherFlights = [];
+  for (let i = 0; i < n; i++) {
+    const g = slotSvgCells.get(i);
+    if (!g) continue;
+    gatherFlights.push({ g, i, ...slotCellXY(i, gatherM) });
+  }
+  await dealCellsInOrder(gatherFlights, {
+    trailsLayer: layers.trails,
+    duration: SLOT_DUR.gather,
+    stagger: SLOT_DUR.gatherStagger,
+    beat: 0.06,
+    ease,
+    pulseRows: false,
+  });
+  if (!alive()) return;
+
+  // ——— 2) Розрізи на колоді + пауза ———
+  const cutNodes = buildSlotCuts(k, n, ribbon, layers.cuts, { visible: false });
+  const spread = gsap.timeline({ defaults: { ease, overwrite: "auto" } });
+  for (let i = 0; i < n; i++) {
+    const g = slotSvgCells.get(i);
+    if (!g) continue;
+    const { x, y } = slotCellXY(i, ribbon);
+    spread.to(g, { x, y, duration: SLOT_DUR.spread }, 0);
+  }
+  if (cutNodes.length) {
+    gsap.set(cutNodes, { opacity: 0 });
+    spread.to(cutNodes, {
+      opacity: 1,
+      duration: SLOT_DUR.cutsIn,
+      stagger: 0.06,
+      ease: "power2.out",
+    }, 0.12);
+  }
+  spread.to({}, { duration: SLOT_DUR.holdCuts });
+  await waitTl(spread);
+  if (!alive()) return;
+
+  // ——— 3) Класи лишків НИЖЧЕ колоди; роздача: увесь s0, потім s1, … ———
+  const rowLayout = { ...stackedRows, w: stable.w };
+  buildSlotRowsLayer(barcode, k, rowLayout, layers.rows);
+  gsap.set(layers.rows, { opacity: 0, y: 0 });
+
+  const prep = gsap.timeline();
+  prep.to(layers.rows, { opacity: 1, duration: SLOT_DUR.rowsIn }, 0);
+  if (cutNodes.length) {
+    prep.to(cutNodes, { opacity: 0, duration: SLOT_DUR.rowsIn * 0.7 }, 0);
+  }
+  await waitTl(prep);
+  if (!alive()) return;
+
+  await previewPiles(layers.rows, k);
+  if (!alive()) return;
+  await waitTl(gsap.timeline().to({}, { duration: SLOT_DUR.holdBeforeDeal }));
+  if (!alive()) return;
+
+  const dealFlights = [];
+  for (let i = 0; i < n; i++) {
+    const g = slotSvgCells.get(i);
+    if (!g) continue;
+    dealFlights.push({ g, i, ...slotCellXY(i, stackedRows) });
+  }
+  await dealCellsInOrder(dealFlights, {
+    k,
+    rowsLayer: layers.rows,
+    trailsLayer: layers.trails,
+    duration: SLOT_DUR.deal,
+    beat: SLOT_DUR.dealBeat,
+    stagger: dealStaggerFor(n),
+    ease: "power2.inOut",
+    pulseRows: true,
+    deckDeal: true,
+  });
+  if (!alive()) return;
+
+  // ——— 4) Колода зникає лише після сортування ———
+  layers.cuts.innerHTML = "";
+  const dismiss = gsap.timeline();
+  dismiss.to(layers.deck, { opacity: 0, duration: SLOT_DUR.deckFade, ease: "power1.in" }, 0);
+  await waitTl(dismiss);
+  if (!alive()) return;
+  layers.deck.innerHTML = "";
+
+  // ——— 5) Усі залишки плавно піднімаються вгору на місце колоди ———
+  const lift = rowY0 - rowsM.PAD;
+  const liftTl = gsap.timeline({ defaults: { ease: "power2.inOut", overwrite: "auto" } });
+  liftTl.to(layers.rows, { y: -lift, duration: SLOT_DUR.liftUp }, 0);
+  slotSvgCells.forEach((g) => {
+    const now = cellPosNow(g);
+    liftTl.to(g, { y: now.y - lift, duration: SLOT_DUR.liftUp }, 0);
+  });
+  await waitTl(liftTl);
+  if (!alive()) return;
+
+  // Зафіксувати фінальний idle-layout без offset
+  gsap.set(layers.rows, { y: 0 });
+  const finalRows = { ...rowsM, w: stable.w };
+  buildSlotRowsLayer(barcode, k, finalRows, layers.rows);
+  placeSlotCells(barcode, rowsM, layers.cells);
+  setSvgView({ w: stable.w, h: rowsM.h + 8 }, { lockWrap: false });
+}
+
+function syncSlotExplorer(barcode, k) {
+  if (!el.slotSvg) return;
+
+  if (!barcode.length || k < 1) {
+    slotAnimToken += 1;
+    slotSvgCells.clear();
+    el.slotSvg.innerHTML = "";
+    const wrap = el.slotSvg.parentElement;
+    if (wrap) {
+      wrap.classList.remove("is-animating");
+      wrap.style.height = "";
+      wrap.style.minHeight = "";
+    }
+    el.slotSvg.style.height = "";
+    return;
+  }
+
+  const kChanged = lastSlotMapK !== k;
+  const prevK = lastSlotMapK;
+  if (focusSlot == null || focusSlot >= k || focusSlot < 0 || kChanged) {
+    focusSlot = pickDefaultFocus(barcode, k);
+  }
+
+  const hadCells = slotSvgCells.size > 0;
+  let layers = {
+    deck: el.slotSvg.querySelector("#slotDeck-колода"),
+    rows: el.slotSvg.querySelector("#slotRows"),
+    cuts: el.slotSvg.querySelector("#slotCuts"),
+    trails: el.slotSvg.querySelector("#slotTrails"),
+    cells: el.slotSvg.querySelector("#slotCells"),
+  };
+  if (!layers.rows || !layers.cuts || !layers.cells) {
+    layers = clearSlotSvgLayers();
+  } else {
+    ensureDeckLayer(layers);
+    ensureTrailsLayer(layers);
+  }
+
+  const doDeal =
+    kChanged &&
+    hasGsap &&
+    !reduceMotion() &&
+    !scrubbing &&
+    !searching &&
+    !firstRender &&
+    hadCells &&
+    prevK != null;
+
+  lastSlotMapK = k;
+
+  // Оновити / створити клітинки (залишаються в #slotCells)
+  const rowsM = slotMetrics(barcode.length, k, "rows");
+  for (let i = 0; i < barcode.length; i++) {
+    ensureSlotCell(i, barcode[i], layers.cells);
+  }
+  slotSvgCells.forEach((g, i) => {
+    if (i < barcode.length) return;
+    if (hasGsap) gsap.killTweensOf(g);
+    g.remove();
+    slotSvgCells.delete(i);
+  });
+
+  if (doDeal) {
+    animateSlotSvgDeal(barcode, k, prevK);
+    return;
+  }
+
+  slotAnimToken += 1;
+  layers.cuts.innerHTML = "";
+  if (layers.deck) layers.deck.innerHTML = "";
+  gsap.set(layers.rows, { y: 0, opacity: 1 });
+  const idle = slotDealCanvas(barcode.length, k, k);
+  // Idle — лише класи лишків (без порожньої зони колоди)
+  setSvgView({ w: idle.stable.w, h: rowsM.h + 8 }, { lockWrap: false });
+  buildSlotRowsLayer(barcode, k, { ...rowsM, w: idle.stable.w }, layers.rows);
+  const newborn = placeSlotCells(barcode, rowsM, layers.cells);
+  if (newborn.length && hasGsap && !scrubbing && !firstRender && !reduceMotion()) {
+    gsap.fromTo(newborn, { opacity: 0, scale: 0.85 }, {
+      opacity: 1, scale: 1, duration: DUR.normal, stagger: 0.02, ease: EASE, overwrite: "auto",
+    });
+  }
+}
+
+function tickStyle(ch) {
+  if (ch === "·") return { backgroundColor: HEX.free, color: HEX.muted, text: "·" };
+  return { backgroundColor: HEX[ch], color: ch === "y" ? "#2a2200" : "#fff", text: ch };
+}
+
+function syncStream(barcode, prog, conflict, k, forceEntrance) {
+  const fill = prog.map((c) => c || "·");
+  const n = barcode.length;
+  const sameLen = el.stream.children.length === n;
+
+  if (!sameLen || forceEntrance) {
+    el.stream.innerHTML = "";
     [...barcode].forEach((_, i) => {
       const tick = document.createElement("div");
-      const ch = fill[i % k];
       tick.className = "tick";
-      if (ch === "!" ) {
-        tick.style.background = "var(--bad)";
-        tick.textContent = "!";
-      } else if (ch === "·") {
-        tick.style.background = "#cfd7df";
-        tick.style.color = "var(--muted)";
-        tick.textContent = "·";
-      } else {
-        tick.classList.add(COLORS[ch]);
-        tick.textContent = ch;
-      }
-      tick.style.animationDelay = `${i * 28}ms`;
+      const st = tickStyle(fill[i % k]);
+      tick.textContent = st.text;
+      tick.style.backgroundColor = st.backgroundColor;
+      tick.style.color = st.color;
       el.stream.appendChild(tick);
     });
+    if (forceEntrance && !scrubbing) animateIn(el.stream.children);
+    return;
+  }
+
+  [...el.stream.children].forEach((tick, i) => {
+    const st = tickStyle(fill[i % k]);
+    tick.textContent = st.text;
+    if (!hasGsap || reduceMotion() || scrubbing) {
+      tick.style.backgroundColor = st.backgroundColor;
+      tick.style.color = st.color;
+    } else {
+      tween(tick, { backgroundColor: st.backgroundColor, color: st.color, duration: DUR.quick, overwrite: "auto" });
+    }
+  });
+}
+
+function applyFocusHighlight() {
+  [...el.cells.children].forEach((cell) => {
+    cell.classList.toggle("slot-hot", Number(cell.dataset.slot) === focusSlot);
+  });
+  [...el.program.children].forEach((inst) => {
+    inst.classList.toggle("slot-hot", Number(inst.dataset.slot) === focusSlot);
+  });
+  syncSlotSvgHighlight();
+}
+
+function setFocusSlot(slot) {
+  if (!Number.isFinite(slot)) return;
+  const k = Number(el.kRange.value) || 1;
+  focusSlot = ((slot % k) + k) % k;
+  applyFocusHighlight();
+}
+
+function nudgeFocus(delta) {
+  const k = Number(el.kRange.value) || 1;
+  if (k < 1) return;
+  setFocusSlot(focusSlot + delta);
+}
+
+function render(opts = {}) {
+  const barcode = sanitize(el.input.value);
+  const k = Number(el.kRange.value) || 1;
+  currentK = k;
+  const valid = barcode.length > 0 && isValid(barcode, k);
+  const mk = minK(barcode);
+  const isMinimal = valid && k === mk;
+  const { prog, conflict } = programFor(barcode, k);
+
+  setKValue(k);
+  setStatus(valid, isMinimal);
+  syncCells(barcode, k, valid, conflict, isMinimal);
+  syncProgram(prog, conflict, k);
+  syncSlotExplorer(barcode, k);
+  syncStream(barcode, prog, conflict, k, Boolean(opts.entrance));
+  firstRender = false;
+}
+
+async function runMinSearch() {
+  if (searching) return;
+  const barcode = sanitize(el.input.value);
+  if (!barcode.length) return;
+  const target = minK(barcode);
+  searching = true;
+  el.findMin.disabled = true;
+
+  for (let k = 1; k <= target; k++) {
+    currentK = k;
+    el.kRange.value = k;
+    render({ entrance: false });
+    const pause = reduceMotion() ? 0 : (k === target ? 280 : 160);
+    await new Promise((r) => setTimeout(r, pause));
+  }
+
+  searching = false;
+  el.findMin.disabled = false;
+}
+
+function renderCorpus(name, { loadFirst = true } = {}) {
+  currentCorpus = name;
+  const lines = CORPUS[name];
+  combinedBarcode = lines.join("");
+  el.lineList.innerHTML = "";
+  let sum = 0;
+  lines.forEach((line, idx) => {
+    const mk = minK(line);
+    sum += mk;
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "line";
+    row.innerHTML = `<span>${line}</span><span class="cost">${mk}</span>`;
+    row.addEventListener("click", () => {
+      [...el.lineList.children].forEach((n) => n.classList.remove("selected"));
+      row.classList.add("selected");
+      setBarcode(line, { preferConflict: true, entrance: true });
+    });
+    if (idx === 0) row.classList.add("selected");
+    el.lineList.appendChild(row);
+  });
+
+  el.part1.textContent = String(sum);
+  const p2 = minK(combinedBarcode);
+  el.part2.textContent = String(p2);
+  const preview = combinedBarcode.length > 52 ? combinedBarcode.slice(0, 52) + "…" : combinedBarcode;
+  el.combined.textContent = `Склеєно (${combinedBarcode.length}): ${preview}`;
+
+  if (loadFirst) setBarcode(lines[0], { preferConflict: true, entrance: true });
+}
+
+function toggleClass(cls, on) {
+  document.documentElement.classList.toggle(cls, on);
+}
+
+document.getElementById("toggleTalk").addEventListener("click", (e) => {
+  const on = !document.documentElement.classList.contains("talk-mode");
+  toggleClass("talk-mode", on);
+  e.currentTarget.setAttribute("aria-pressed", String(on));
+});
+
+document.getElementById("toggleModel").addEventListener("click", (e) => {
+  const on = document.documentElement.classList.contains("hide-model");
+  toggleClass("hide-model", !on);
+  e.currentTarget.setAttribute("aria-pressed", String(on));
+});
+
+document.getElementById("toggleNotes").addEventListener("click", (e) => {
+  const on = !document.documentElement.classList.contains("show-notes");
+  toggleClass("show-notes", on);
+  e.currentTarget.setAttribute("aria-pressed", String(on));
+});
+
+document.getElementById("toggleParts").addEventListener("click", (e) => {
+  const on = !document.documentElement.classList.contains("show-parts");
+  toggleClass("show-parts", on);
+  e.currentTarget.setAttribute("aria-pressed", String(on));
+});
+
+document.getElementById("toggleCode").addEventListener("click", (e) => {
+  const on = !document.documentElement.classList.contains("show-code");
+  toggleClass("show-code", on);
+  e.currentTarget.setAttribute("aria-pressed", String(on));
+  if (on) {
+    const panel = document.getElementById("codePanel");
+    if (panel) panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+});
+
+function setAnswersVisible(on) {
+  toggleClass("show-answers", on);
+  if (on) {
+    // Інакше в talk mode панель схована — здається, що кнопка «нічого не робить»
+    toggleClass("show-parts", true);
+    const parts = document.getElementById("toggleParts");
+    if (parts) parts.setAttribute("aria-pressed", "true");
+    const panel = document.getElementById("partPanel");
+    if (panel) panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+  const top = document.getElementById("toggleAnswersTop");
+  const inner = document.getElementById("toggleAnswers");
+  if (top) {
+    top.setAttribute("aria-pressed", String(on));
+    top.textContent = on ? "Відповіді ✓" : "Відповіді";
+  }
+  if (inner) {
+    inner.setAttribute("aria-pressed", String(on));
+    inner.textContent = on ? "Сховати відповіді" : "Показати відповіді";
   }
 }
 
+document.getElementById("toggleAnswers").addEventListener("click", () => {
+  setAnswersVisible(!document.documentElement.classList.contains("show-answers"));
+});
+document.getElementById("toggleAnswersTop").addEventListener("click", () => {
+  setAnswersVisible(!document.documentElement.classList.contains("show-answers"));
+});
+
+document.getElementById("loadCombined").addEventListener("click", () => {
+  setBarcode(combinedBarcode || CORPUS[currentCorpus].join(""), { preferConflict: true, entrance: true });
+});
+
+document.getElementById("kDec").addEventListener("click", () => nudgeK(-1));
+document.getElementById("kInc").addEventListener("click", () => nudgeK(1));
+document.getElementById("slotPrev").addEventListener("click", () => nudgeFocus(-1));
+document.getElementById("slotNext").addEventListener("click", () => nudgeFocus(1));
+
 el.input.addEventListener("input", () => {
-  animatePrint = true;
-  setBarcode(el.input.value, false);
+  setBarcode(el.input.value, { preferConflict: false, entrance: false });
 });
 
+el.kRange.addEventListener("pointerdown", () => { scrubbing = true; });
+el.kRange.addEventListener("pointerup", () => { scrubbing = false; render({ entrance: false }); });
+el.kRange.addEventListener("change", () => { scrubbing = false; render({ entrance: false }); });
 el.kRange.addEventListener("input", () => {
-  animatePrint = false;
-  render();
-  el.kRange.classList.add("pulse");
-  setTimeout(() => el.kRange.classList.remove("pulse"), 600);
+  currentK = Number(el.kRange.value);
+  render({ entrance: false });
 });
 
-el.findMin.addEventListener("click", () => {
-  const barcode = sanitize(el.input.value);
-  currentK = minK(barcode) || 1;
-  el.kRange.value = currentK;
-  animatePrint = true;
-  render();
-});
+el.findMin.addEventListener("click", () => runMinSearch());
 
-function renderCorpus(name) {
-  const lines = CORPUS[name];
-  el.lineList.innerHTML = "";
-  let sum = 0;
-  lines.forEach((line) => {
-    const k = minK(line);
-    sum += k;
-    const row = document.createElement("div");
-    row.className = "line";
-    row.innerHTML = `<span>${line}</span><span class="cost">${k}</span>`;
-    row.addEventListener("click", () => {
-      document.querySelectorAll(".line").forEach((n) => n.classList.remove("selected"));
-      row.classList.add("selected");
-      animatePrint = true;
-      setBarcode(line, true);
-      document.getElementById("explorer").scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-    el.lineList.appendChild(row);
-  });
-  el.part1.textContent = String(sum);
-  const combined = lines.join("");
-  const p2 = minK(combined);
-  el.part2.textContent = String(p2);
-  const preview = combined.length > 48
-    ? combined.slice(0, 48) + "…"
-    : combined;
-  el.combined.textContent = `Склеєно (${combined.length}): ${preview} → min k = ${p2}`;
-}
-
-document.querySelectorAll(".mode-tabs button").forEach((btn) => {
+document.querySelectorAll(".mode-tabs [data-corpus]").forEach((btn) => {
   btn.addEventListener("click", () => {
-    document.querySelectorAll(".mode-tabs button").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".mode-tabs [data-corpus]").forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
-    renderCorpus(btn.dataset.corpus);
+    renderCorpus(btn.dataset.corpus, { loadFirst: true });
   });
 });
 
-setBarcode("rgbrgbrgbr", true);
-renderCorpus("story");
+window.addEventListener("keydown", (e) => {
+  if (e.target.matches("input, textarea")) return;
+  // e.code — фізична клавіша (працює й на українській розкладці)
+  if (e.key === "ArrowLeft" || e.code === "BracketLeft") { e.preventDefault(); nudgeK(-1); }
+  if (e.key === "ArrowRight" || e.code === "BracketRight") { e.preventDefault(); nudgeK(1); }
+  if (e.code === "Comma") { e.preventDefault(); nudgeFocus(-1); }
+  if (e.code === "Period") { e.preventDefault(); nudgeFocus(1); }
+  if (e.code === "KeyM") { e.preventDefault(); runMinSearch(); }
+  if (e.code === "KeyT") { e.preventDefault(); document.getElementById("toggleTalk").click(); }
+  if (e.code === "KeyP") { e.preventDefault(); document.getElementById("toggleModel").click(); }
+  if (e.code === "KeyN") { e.preventDefault(); document.getElementById("toggleNotes").click(); }
+  if (e.code === "KeyC") { e.preventDefault(); document.getElementById("toggleCode").click(); }
+  if (e.code === "KeyA") {
+    e.preventDefault();
+    setAnswersVisible(!document.documentElement.classList.contains("show-answers"));
+  }
+});
+
+// Синхронний горизонтальний скрол цілі ↔ друку
+(function linkRibbonScroll() {
+  const a = document.getElementById("barcodeScroll");
+  const b = document.getElementById("printScroll");
+  if (!a || !b) return;
+  let lock = false;
+  const sync = (from, to) => {
+    from.addEventListener("scroll", () => {
+      if (lock) return;
+      lock = true;
+      to.scrollLeft = from.scrollLeft;
+      lock = false;
+    }, { passive: true });
+  };
+  sync(a, b);
+  sync(b, a);
+})();
+
+// Boot: conflict state for the story barcode
+setBarcode("rgbrgbrgbr", { preferConflict: true, entrance: true });
+renderCorpus("story", { loadFirst: false });
 </script>
 </body>
 </html>
