@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AoC 2026 · Day 4 — Perilous Pier</title>
+<style>
+  :root {
+    --ink: #1a2430;
+    --muted: #5a6a7a;
+    --fog: #e8eef4;
+    --paper: #f7f9fb;
+    --steel: #2c4a5e;
+    --rust: #c45c26;
+    --line: #c5d0db;
+    --ok: #1f7a4c;
+    --bad: #b42318;
+    --r: #d64545;
+    --o: #e07a2f;
+    --y: #e6b422;
+    --g: #3a9b5c;
+    --b: #3a6ea5;
+    --v: #7a4ea3;
+    --q: #9aa8b5;
+    --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --font-body: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
+    --font-mono: "SF Mono", "Menlo", "Consolas", monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    background:
+      radial-gradient(ellipse 120% 80% at 10% -10%, #d9e7f2 0%, transparent 55%),
+      radial-gradient(ellipse 90% 60% at 100% 0%, #f0e4d4 0%, transparent 50%),
+      linear-gradient(180deg, #f4f7fa 0%, var(--fog) 40%, #dde6ee 100%);
+    font-family: var(--font-body);
+    line-height: 1.45;
+    min-height: 100vh;
+  }
+
+  .wrap {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 2.5rem 1.25rem 4rem;
+  }
+
+  header.hero {
+    display: grid;
+    gap: 1rem;
+    margin-bottom: 2.25rem;
+    padding-bottom: 1.75rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .eyebrow {
+    font-size: 0.75rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--steel);
+    font-weight: 600;
+  }
+
+  h1 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(2rem, 4.5vw, 3.1rem);
+    line-height: 1.1;
+    margin: 0;
+    color: var(--steel);
+  }
+
+  .lede {
+    max-width: 38rem;
+    font-size: 1.05rem;
+    color: var(--muted);
+    margin: 0;
+  }
+
+  .frame {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+  }
+
+  .frame article {
+    padding: 0.85rem 1rem;
+    background: rgba(255,255,255,0.55);
+    border: 1px solid var(--line);
+  }
+
+  .frame dt {
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.25rem;
+  }
+
+  .frame dd {
+    margin: 0;
+    font-size: 0.95rem;
+  }
+
+  section.panel {
+    background: rgba(255,255,255,0.72);
+    border: 1px solid var(--line);
+    padding: 1.25rem 1.35rem 1.5rem;
+    margin-bottom: 1.25rem;
+    backdrop-filter: blur(6px);
+  }
+
+  section.panel h2 {
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    margin: 0 0 0.35rem;
+    color: var(--steel);
+  }
+
+  section.panel .hint {
+    color: var(--muted);
+    font-size: 0.92rem;
+    margin: 0 0 1rem;
+  }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.25rem;
+    align-items: end;
+    margin-bottom: 1rem;
+  }
+
+  label.field {
+    display: grid;
+    gap: 0.3rem;
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  input[type="text"] {
+    font-family: var(--font-mono);
+    font-size: 1.05rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink);
+    min-width: min(100%, 22rem);
+    letter-spacing: 0.08em;
+  }
+
+  input[type="text"]:focus {
+    outline: 2px solid var(--steel);
+    outline-offset: 1px;
+  }
+
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  button {
+    font-family: var(--font-body);
+    font-size: 0.85rem;
+    padding: 0.45rem 0.75rem;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink);
+    cursor: pointer;
+    transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+  }
+
+  button:hover {
+    background: #fff;
+    border-color: var(--steel);
+  }
+
+  button:active { transform: translateY(1px); }
+
+  button.active {
+    background: var(--steel);
+    color: #fff;
+    border-color: var(--steel);
+  }
+
+  button.primary {
+    background: var(--rust);
+    border-color: var(--rust);
+    color: #fff;
+    font-weight: 600;
+  }
+
+  .k-control {
+    display: grid;
+    gap: 0.35rem;
+    flex: 1 1 220px;
+    min-width: 180px;
+  }
+
+  .k-control .row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  input[type="range"] {
+    flex: 1;
+    accent-color: var(--rust);
+  }
+
+  .k-value {
+    font-family: var(--font-mono);
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--rust);
+    min-width: 2.5rem;
+  }
+
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-weight: 600;
+    font-size: 0.95rem;
+    flex-shrink: 0;
+  }
+
+  .status .txt {
+    display: inline-block;
+    min-width: 20ch; /* довше з двох: «узгоджено з баркодом» */
+    white-space: nowrap;
+  }
+
+  .status .dot {
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .status.ok { color: var(--ok); }
+  .status.ok .dot { background: var(--ok); }
+  .status.bad { color: var(--bad); }
+  .status.bad .dot { background: var(--bad); }
+
+  .barcode-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin: 0.75rem 0 0.35rem;
+  }
+
+  .cell {
+    width: 2.4rem;
+    display: grid;
+    grid-template-rows: auto auto auto;
+    justify-items: center;
+    gap: 0.15rem;
+    background: transparent;
+    position: relative;
+  }
+
+  .cell .swatch {
+    width: 100%;
+    height: 1.85rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: #fff;
+    text-shadow: 0 1px 1px rgba(0,0,0,0.25);
+    border: 2px solid transparent;
+    box-shadow: 0 0 0 3px transparent; /* той самий «ореол», щоб стан не зсував стрічку */
+    box-sizing: border-box;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .cell .idx {
+    font-size: 0.65rem;
+    line-height: 1;
+    color: var(--muted);
+    font-family: var(--font-mono);
+  }
+
+  .cell .slot {
+    font-size: 0.65rem;
+    line-height: 1;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    color: var(--steel);
+  }
+
+  .cell.conflict .swatch {
+    border-color: var(--bad);
+    box-shadow: 0 0 0 3px rgba(180, 35, 24, 0.15);
+  }
+
+  .cell.ok-slot .swatch {
+    border-color: var(--ok);
+    box-shadow: 0 0 0 3px rgba(31, 122, 76, 0.15);
+  }
+
+  .cell.wild .swatch {
+    background: repeating-linear-gradient(
+      -45deg,
+      #d5dde5,
+      #d5dde5 4px,
+      #eef2f6 4px,
+      #eef2f6 8px
+    );
+    color: var(--muted);
+    text-shadow: none;
+  }
+
+  .c-r { background: var(--r); }
+  .c-o { background: var(--o); }
+  .c-y { background: var(--y); color: #3a2e00 !important; text-shadow: none !important; }
+  .c-g { background: var(--g); }
+  .c-b { background: var(--b); }
+  .c-v { background: var(--v); }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.9rem;
+    margin-top: 0.75rem;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  .legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .chip {
+    width: 0.85rem;
+    height: 0.85rem;
+    display: inline-block;
+  }
+
+  .views {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-top: 1rem;
+  }
+
+  @media (max-width: 760px) {
+    .views { grid-template-columns: 1fr; }
+  }
+
+  .view-box {
+    border: 1px solid var(--line);
+    background: var(--paper);
+    padding: 0.9rem;
+  }
+
+  .view-box h3 {
+    margin: 0 0 0.55rem;
+    font-size: 0.8rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 700;
+  }
+
+  .program {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    min-height: 2.6rem;
+    align-items: center;
+  }
+
+  .program .inst {
+    width: 2.2rem;
+    height: 2.2rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    color: #fff;
+    font-size: 0.95rem;
+  }
+
+  .program .inst.free {
+    background: #cfd7df;
+    color: var(--muted);
+  }
+
+  .program .inst.conflict-slot {
+    outline: 2px solid var(--bad);
+    outline-offset: 2px;
+  }
+
+  .residues {
+    display: grid;
+    gap: 0.55rem;
+  }
+
+  .res-row {
+    display: grid;
+    grid-template-columns: 3.5rem 1fr auto;
+    gap: 0.5rem;
+    align-items: center;
+  }
+
+  .res-label {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    color: var(--steel);
+    font-weight: 700;
+  }
+
+  .res-cells {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  .res-cells i {
+    width: 1.35rem;
+    height: 1.35rem;
+    display: inline-block;
+    font-style: normal;
+    font-size: 0.65rem;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    color: #fff;
+    text-align: center;
+    line-height: 1.35rem;
+  }
+
+  .res-cells i.q {
+    background: #d5dde5;
+    color: var(--muted);
+  }
+
+  .res-verdict {
+    font-size: 0.75rem;
+    font-weight: 700;
+    font-family: var(--font-mono);
+  }
+
+  .res-verdict.ok { color: var(--ok); }
+  .res-verdict.bad { color: var(--bad); }
+
+  .print-stream {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-top: 0.5rem;
+  }
+
+  .print-stream .tick {
+    width: 1.5rem;
+    height: 1.5rem;
+    font-size: 0.7rem;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    opacity: 0;
+    animation: pop-in 0.35s ease forwards;
+  }
+
+  @keyframes pop-in {
+    from { opacity: 0; transform: scale(0.6); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  .compare {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+
+  @media (max-width: 760px) {
+    .compare { grid-template-columns: 1fr; }
+  }
+
+  .mode-tabs {
+    display: flex;
+    gap: 0.4rem;
+    margin-bottom: 1rem;
+  }
+
+  .lines {
+    display: grid;
+    gap: 0.4rem;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+  }
+
+  .line {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.75rem;
+    padding: 0.4rem 0.55rem;
+    background: #fff;
+    border: 1px solid var(--line);
+    cursor: pointer;
+    transition: border-color 0.12s ease, background 0.12s ease;
+  }
+
+  .line:hover, .line.selected {
+    border-color: var(--steel);
+    background: #eef4f8;
+  }
+
+  .line .cost {
+    font-weight: 700;
+    color: var(--rust);
+  }
+
+  .totals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .total-card {
+    flex: 1 1 140px;
+  }
+
+  .total-card .label {
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 700;
+  }
+
+  .total-card .num {
+    font-family: var(--font-display);
+    font-size: 2rem;
+    color: var(--steel);
+    line-height: 1.1;
+  }
+
+  .algo {
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    background: #1a2430;
+    color: #d7e2ec;
+    padding: 1rem 1.1rem;
+    overflow-x: auto;
+    line-height: 1.55;
+    margin: 0;
+  }
+
+  .algo .hl { color: #f0b35a; }
+  .algo .cm { color: #7f92a3; }
+
+  .insight {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.75rem 1rem;
+    align-items: start;
+  }
+
+  .insight .mark {
+    font-family: var(--font-display);
+    font-size: 2rem;
+    color: var(--rust);
+    line-height: 1;
+  }
+
+  footer.note {
+    margin-top: 1.5rem;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  .pulse {
+    animation: pulse-border 0.6s ease;
+  }
+
+  @keyframes pulse-border {
+    0%, 100% { box-shadow: none; }
+    50% { box-shadow: 0 0 0 4px rgba(196, 92, 38, 0.25); }
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div class="eyebrow">Advent of Code 2026 · Day 4</div>
+      <h1>Perilous Pier</h1>
+      <p class="lede">
+        Принтер повторює коротку програму кольорів, доки не набере довжину баркоду.
+        Питання: яка найкоротша програма узгоджується з відомими літерами (а <code>?</code> — вільні)?
+      </p>
+      <div class="frame">
+        <article>
+          <dt>Суть</dt>
+          <dd>Мінімальний період <strong>k</strong>, де кожен слот <code>i mod k</code> має щонайбільше один відомий колір</dd>
+        </article>
+        <article>
+          <dt>Форма</dt>
+          <dd>Живий баркод + повзунок періоду + колонки лишків</dd>
+        </article>
+        <article>
+          <dt>Дія</dt>
+          <dd>Крути <strong>k</strong> і дивись, де з’являються конфлікти</dd>
+        </article>
+        <article>
+          <dt>Перевірка</dt>
+          <dd>Поясни, чому <code>?rv</code> → 2, а <code>??b?????</code> → 1</dd>
+        </article>
+      </div>
+    </header>
+
+    <section class="panel" id="explorer">
+      <h2>1. Модель принтера</h2>
+      <p class="hint">
+        Обери приклад або введи свій баркод (<code>roygbv?</code>). Потім крути довжину програми —
+        зелені слоти узгоджені, червоні — конфлікт відомих кольорів.
+      </p>
+
+      <div class="toolbar">
+        <label class="field">
+          Баркод
+          <input id="barcodeInput" type="text" value="rgbrgbrgbr" autocomplete="off" spellcheck="false" />
+        </label>
+        <div class="presets" id="presets"></div>
+      </div>
+
+      <div class="toolbar">
+        <div class="k-control">
+          <label class="field" for="kRange">Довжина програми k</label>
+          <div class="row">
+            <input id="kRange" type="range" min="1" max="10" value="3" />
+            <span class="k-value" id="kValue">3</span>
+            <span class="status" id="kStatus"><span class="dot"></span><span class="txt"></span></span>
+          </div>
+        </div>
+        <button type="button" class="primary" id="findMin">Знайти мінімальне k</button>
+      </div>
+
+      <div id="barcodeCells" class="barcode-row" aria-live="polite"></div>
+      <div class="legend">
+        <span><i class="chip c-r"></i> r</span>
+        <span><i class="chip c-o"></i> o</span>
+        <span><i class="chip c-y"></i> y</span>
+        <span><i class="chip c-g"></i> g</span>
+        <span><i class="chip c-b"></i> b</span>
+        <span><i class="chip c-v"></i> v</span>
+        <span><i class="chip" style="background:#d5dde5"></i> ? = будь-що</span>
+        <span>під клітинкою: індекс · слот програми</span>
+      </div>
+
+      <div class="views">
+        <div class="view-box">
+          <h3>Програма (k інструкцій)</h3>
+          <div class="program" id="programView"></div>
+          <p class="hint" style="margin:0.6rem 0 0">
+            Принтер циклічно друкує ці кольори. <code>?</code>-позиції підставляються з програми.
+          </p>
+          <div class="print-stream" id="printStream"></div>
+        </div>
+        <div class="view-box">
+          <h3>Класи лишків · позиції ≡ s (mod k)</h3>
+          <div class="residues" id="residues"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>2. Part 1 vs Part 2</h2>
+      <p class="hint">
+        Part 1 — сума мінімальних k для кожного рядка окремо.
+        Part 2 — ті самі рядки склеєні в один баркод (переноси ігноруються).
+      </p>
+
+      <div class="mode-tabs">
+        <button type="button" class="active" data-corpus="story">Приклад зі задачі</button>
+        <button type="button" data-corpus="local">example.txt з репо</button>
+      </div>
+
+      <div class="compare">
+        <div>
+          <h3 style="margin:0 0 0.5rem;font-size:0.95rem;color:var(--steel)">Рядки (клік → у модель вище)</h3>
+          <div class="lines" id="lineList"></div>
+        </div>
+        <div class="insight">
+          <div class="mark">Σ</div>
+          <div>
+            <p style="margin:0 0 0.75rem;color:var(--muted)">
+              Одна й та сама перевірка <code>isValid(barcode, k)</code>.
+              Різниця лише в тому, <em>що</em> подаємо на вхід.
+            </p>
+            <div class="totals">
+              <div class="total-card">
+                <div class="label">Part 1 · сума по рядках</div>
+                <div class="num" id="part1Total">—</div>
+              </div>
+              <div class="total-card">
+                <div class="label">Part 2 · склеєний баркод</div>
+                <div class="num" id="part2Total">—</div>
+              </div>
+            </div>
+            <p class="hint" style="margin-top:0.75rem" id="combinedPreview"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>3. Як це виглядає в коді</h2>
+      <p class="hint">
+        Перебір k від 1…n. Для кожного слота — кроком k по баркоду, ігноруючи <code>?</code>;
+        після <code>dedup</code> має лишитися ≤ 1 кольору. Перше валідне k — відповідь.
+      </p>
+<pre class="algo"><span class="cm">// day04.rs · get_min_program_length</span>
+(1..=barcode.len())
+  .find(|<span class="hl">&amp;len</span>| {
+    (0..len).all(|pos| {
+      barcode[pos..]
+        .iter()
+        .step_by(len)
+        .filter(|x| **x != b'?')
+        .dedup()
+        .take(2)
+        .count()
+        <= 1
+    })
+  })
+</pre>
+    </section>
+
+    <footer class="note">
+      Explorable model · AoC 2026 Day 4 · без слайдів «далі» — крути k, поки не побачиш, чому відповідь саме така.
+    </footer>
+  </div>
+
+<script>
+const COLORS = {
+  r: "c-r", o: "c-o", y: "c-y", g: "c-g", b: "c-b", v: "c-v"
+};
+
+const PRESETS = [
+  { label: "rgb…", value: "rgbrgbrgbr" },
+  { label: "?rv", value: "?rv" },
+  { label: "o??v???y", value: "o??v???y" },
+  { label: "??bg?v??", value: "??bg?v??" },
+  { label: "??b?????", value: "??b?????" },
+  { label: "???", value: "???" },
+];
+
+const CORPUS = {
+  story: [
+    "rgbrgbrgbr",
+    "?rv",
+    "o??v???y",
+    "??bg?v??",
+    "??b?????",
+    "???",
+  ],
+  local: [
+    "rro??",
+    "?g",
+    "?g???",
+    "??r?????",
+    "??g?",
+    "??",
+    "yy?v?o",
+    "???v",
+    "b?g??",
+    "?y??v?or",
+    "????r?o",
+    "??",
+    "?????",
+    "?r??v?r",
+  ],
+};
+
+function sanitize(raw) {
+  return [...raw.toLowerCase()].filter((c) => "roygbv?".includes(c)).join("");
+}
+
+function slotColors(barcode, k) {
+  const slots = Array.from({ length: k }, () => []);
+  for (let i = 0; i < barcode.length; i++) {
+    const ch = barcode[i];
+    if (ch !== "?") slots[i % k].push({ i, ch });
+  }
+  return slots;
+}
+
+function isValid(barcode, k) {
+  if (k < 1 || k > barcode.length) return false;
+  const slots = slotColors(barcode, k);
+  return slots.every((entries) => {
+    const set = new Set(entries.map((e) => e.ch));
+    return set.size <= 1;
+  });
+}
+
+function minK(barcode) {
+  if (!barcode.length) return 0;
+  for (let k = 1; k <= barcode.length; k++) {
+    if (isValid(barcode, k)) return k;
+  }
+  return barcode.length;
+}
+
+function programFor(barcode, k) {
+  const prog = Array(k).fill(null);
+  const conflict = Array(k).fill(false);
+  for (let s = 0; s < k; s++) {
+    const seen = new Set();
+    for (let i = s; i < barcode.length; i += k) {
+      const ch = barcode[i];
+      if (ch !== "?") seen.add(ch);
+    }
+    if (seen.size === 1) prog[s] = [...seen][0];
+    else if (seen.size > 1) conflict[s] = true;
+  }
+  return { prog, conflict };
+}
+
+const el = {
+  input: document.getElementById("barcodeInput"),
+  presets: document.getElementById("presets"),
+  kRange: document.getElementById("kRange"),
+  kValue: document.getElementById("kValue"),
+  kStatus: document.getElementById("kStatus"),
+  cells: document.getElementById("barcodeCells"),
+  program: document.getElementById("programView"),
+  residues: document.getElementById("residues"),
+  stream: document.getElementById("printStream"),
+  findMin: document.getElementById("findMin"),
+  lineList: document.getElementById("lineList"),
+  part1: document.getElementById("part1Total"),
+  part2: document.getElementById("part2Total"),
+  combined: document.getElementById("combinedPreview"),
+};
+
+let currentK = 3;
+let animatePrint = true;
+
+PRESETS.forEach((p) => {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = p.label;
+  b.addEventListener("click", () => {
+    el.input.value = p.value;
+    setBarcode(p.value, true);
+  });
+  el.presets.appendChild(b);
+});
+
+function setBarcode(raw, snapToMin) {
+  const barcode = sanitize(raw);
+  el.input.value = barcode;
+  el.kRange.max = Math.max(1, barcode.length);
+  if (snapToMin) {
+    currentK = minK(barcode) || 1;
+  } else {
+    currentK = Math.min(Math.max(1, currentK), Math.max(1, barcode.length));
+  }
+  el.kRange.value = currentK;
+  render();
+}
+
+function render() {
+  const barcode = sanitize(el.input.value);
+  const k = Number(el.kRange.value);
+  currentK = k;
+  el.kValue.textContent = String(k);
+
+  const valid = barcode.length > 0 && isValid(barcode, k);
+  el.kStatus.className = "status " + (valid ? "ok" : "bad");
+  el.kStatus.querySelector(".txt").textContent = valid
+    ? "узгоджено з баркодом"
+    : "конфлікт у слотах";
+
+  const { prog, conflict } = programFor(barcode, k);
+  const conflictIdx = new Set();
+  for (let i = 0; i < barcode.length; i++) {
+    if (conflict[i % k]) conflictIdx.add(i);
+  }
+
+  el.cells.innerHTML = "";
+  [...barcode].forEach((ch, i) => {
+    const cell = document.createElement("div");
+    cell.className = "cell";
+    if (ch === "?") cell.classList.add("wild");
+    if (conflictIdx.has(i)) cell.classList.add("conflict");
+    else if (valid) cell.classList.add("ok-slot");
+
+    const sw = document.createElement("div");
+    sw.className = "swatch" + (ch === "?" ? "" : " " + COLORS[ch]);
+    sw.textContent = ch;
+    const idx = document.createElement("div");
+    idx.className = "idx";
+    idx.textContent = i;
+    const slot = document.createElement("div");
+    slot.className = "slot";
+    slot.textContent = "s" + (i % k);
+    cell.append(sw, idx, slot);
+    el.cells.appendChild(cell);
+  });
+
+  el.program.innerHTML = "";
+  for (let s = 0; s < k; s++) {
+    const inst = document.createElement("div");
+    inst.className = "inst";
+    if (conflict[s]) {
+      inst.classList.add("conflict-slot");
+      inst.style.background = "var(--bad)";
+      inst.textContent = "!";
+      inst.title = "різні відомі кольори в цьому слоті";
+    } else if (prog[s]) {
+      inst.classList.add(COLORS[prog[s]]);
+      inst.textContent = prog[s];
+    } else {
+      inst.classList.add("free");
+      inst.textContent = "·";
+      inst.title = "вільний слот (можна будь-який колір)";
+    }
+    el.program.appendChild(inst);
+  }
+
+  el.residues.innerHTML = "";
+  for (let s = 0; s < k; s++) {
+    const row = document.createElement("div");
+    row.className = "res-row";
+    const label = document.createElement("div");
+    label.className = "res-label";
+    label.textContent = "s" + s;
+    const cells = document.createElement("div");
+    cells.className = "res-cells";
+    const known = new Set();
+    for (let i = s; i < barcode.length; i += k) {
+      const ch = barcode[i];
+      const tick = document.createElement("i");
+      if (ch === "?") {
+        tick.className = "q";
+        tick.textContent = "?";
+      } else {
+        tick.className = COLORS[ch];
+        tick.textContent = ch;
+        known.add(ch);
+      }
+      cells.appendChild(tick);
+    }
+    const verdict = document.createElement("div");
+    verdict.className = "res-verdict " + (known.size <= 1 ? "ok" : "bad");
+    verdict.textContent = known.size <= 1 ? "OK" : "CONFLICT";
+    row.append(label, cells, verdict);
+    el.residues.appendChild(row);
+  }
+
+  el.stream.innerHTML = "";
+  if (animatePrint && barcode.length) {
+    const fill = prog.map((c, s) => (conflict[s] ? "!" : c || "·"));
+    [...barcode].forEach((_, i) => {
+      const tick = document.createElement("div");
+      const ch = fill[i % k];
+      tick.className = "tick";
+      if (ch === "!" ) {
+        tick.style.background = "var(--bad)";
+        tick.textContent = "!";
+      } else if (ch === "·") {
+        tick.style.background = "#cfd7df";
+        tick.style.color = "var(--muted)";
+        tick.textContent = "·";
+      } else {
+        tick.classList.add(COLORS[ch]);
+        tick.textContent = ch;
+      }
+      tick.style.animationDelay = `${i * 28}ms`;
+      el.stream.appendChild(tick);
+    });
+  }
+}
+
+el.input.addEventListener("input", () => {
+  animatePrint = true;
+  setBarcode(el.input.value, false);
+});
+
+el.kRange.addEventListener("input", () => {
+  animatePrint = false;
+  render();
+  el.kRange.classList.add("pulse");
+  setTimeout(() => el.kRange.classList.remove("pulse"), 600);
+});
+
+el.findMin.addEventListener("click", () => {
+  const barcode = sanitize(el.input.value);
+  currentK = minK(barcode) || 1;
+  el.kRange.value = currentK;
+  animatePrint = true;
+  render();
+});
+
+function renderCorpus(name) {
+  const lines = CORPUS[name];
+  el.lineList.innerHTML = "";
+  let sum = 0;
+  lines.forEach((line) => {
+    const k = minK(line);
+    sum += k;
+    const row = document.createElement("div");
+    row.className = "line";
+    row.innerHTML = `<span>${line}</span><span class="cost">${k}</span>`;
+    row.addEventListener("click", () => {
+      document.querySelectorAll(".line").forEach((n) => n.classList.remove("selected"));
+      row.classList.add("selected");
+      animatePrint = true;
+      setBarcode(line, true);
+      document.getElementById("explorer").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    el.lineList.appendChild(row);
+  });
+  el.part1.textContent = String(sum);
+  const combined = lines.join("");
+  const p2 = minK(combined);
+  el.part2.textContent = String(p2);
+  const preview = combined.length > 48
+    ? combined.slice(0, 48) + "…"
+    : combined;
+  el.combined.textContent = `Склеєно (${combined.length}): ${preview} → min k = ${p2}`;
+}
+
+document.querySelectorAll(".mode-tabs button").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".mode-tabs button").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    renderCorpus(btn.dataset.corpus);
+  });
+});
+
+setBarcode("rgbrgbrgbr", true);
+renderCorpus("story");
+</script>
+</body>
+</html>
