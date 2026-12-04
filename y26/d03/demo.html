@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AoC 2026 · День 3: Foggy Forest</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --panel: #171b26;
+    --panel2: #1f2433;
+    --border: #2a3042;
+    --text: #e8eaf0;
+    --muted: #9aa3b5;
+    --accent: #facc15;
+    --ok: #4ade80;
+    --bad: #f87171;
+    --tree: #22c55e;
+    --sky: #38bdf8;
+    --pink: #f472b6;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, "Segoe UI", system-ui, Roboto, sans-serif;
+    font-size: clamp(14px, 1.15vw + 4px, 21px);
+    line-height: 1.45;
+  }
+  .slide {
+    position: absolute; inset: 0 0 56px 0;
+    padding: 4vh 6vw 2vh;
+    display: none; flex-direction: column; justify-content: center;
+    overflow-y: auto;
+  }
+  .slide.active { display: flex; animation: fadein .35s ease; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .inner { width: 100%; max-width: 1180px; margin: 0 auto; }
+  .kicker { color: var(--accent); font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 600; margin-bottom: .3rem; }
+  h1 { font-size: 3.2rem; margin: 0 0 .5rem; line-height: 1.1; }
+  h2 { font-size: 2rem; margin: 0 0 1.1rem; line-height: 1.15; }
+  h3 { font-size: 1.15rem; margin: 0 0 .5rem; color: var(--muted); font-weight: 600; }
+  p { margin: .4rem 0 .8rem; }
+  .muted { color: var(--muted); }
+  .big { font-size: 1.35rem; }
+  code, .mono { font-family: var(--mono); }
+  :not(pre) > code { background: var(--panel2); padding: .05em .35em; border-radius: 5px; font-size: .92em; }
+  em { color: var(--accent); font-style: normal; font-weight: 600; }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem; align-items: start; }
+  .grid-wide { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 2rem; align-items: start; }
+  .code-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 2rem; align-items: start; }
+  .proof-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 1.6rem; align-items: start; }
+  .story { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+  .scene { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 1rem 1.1rem; border-top: 4px solid var(--tree); }
+  .scene:nth-child(2) { border-top-color: var(--sky); } .scene:nth-child(3) { border-top-color: var(--pink); } .scene:nth-child(4) { border-top-color: var(--accent); }
+  .scene .num { font-family: var(--mono); font-size: 2rem; font-weight: 800; color: var(--muted); opacity: .5; line-height: 1; }
+  .scene h3 { color: var(--text); margin: .4rem 0; }
+  .scene p { font-size: .9rem; margin: 0; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 1rem 1.2rem; }
+  .callout { border-left: 4px solid var(--accent); background: #facc1510; padding: .7rem 1rem; border-radius: 0 10px 10px 0; margin: .8rem 0; }
+  ul.clean { list-style: none; padding: 0; margin: 0; }
+  ul.clean li { margin: .55rem 0; padding-left: 1.6rem; position: relative; }
+  ul.clean li::before { content: "›"; position: absolute; left: .3rem; color: var(--accent); font-weight: 700; }
+  ol.proof { margin: 0; padding-left: 1.4rem; }
+  ol.proof li { margin: .55rem 0; font-size: .95rem; }
+  ol.proof li::marker { color: var(--accent); font-weight: 700; }
+  .frag { opacity: 0; transform: translateY(8px); transition: opacity .35s, transform .35s; }
+  .frag.shown { opacity: 1; transform: none; }
+
+  svg text { font-family: var(--mono); }
+  .map svg { width: 100%; display: block; margin: 0 auto; }
+  .map .cell { cursor: default; }
+  .map.edit .cell { cursor: pointer; }
+  .map.edit .cell:hover { stroke: #facc15; stroke-width: 1.5; }
+
+  .viz { display: flex; flex-direction: column; gap: .6rem; }
+  .viz > * { animation: fadein .3s ease; }
+  .viz-cap { font-size: .85rem; margin: 0; line-height: 1.45; }
+  .viz-step { font-family: var(--mono); font-size: .7rem; color: var(--accent); letter-spacing: .08em; text-transform: uppercase; }
+
+  .viz-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; align-items: start; }
+  .viz-row .map { max-width: 260px; margin: 0 auto; width: 100%; }
+  .viz-row .lbl { text-align: center; font-size: .8rem; margin: .35rem 0 0; color: var(--muted); }
+  .viz-row .lbl b { color: var(--accent); font-family: var(--mono); }
+  table.calc { border-collapse: collapse; font-family: var(--mono); font-size: .85rem; width: 100%; }
+  table.calc td, table.calc th { padding: .3rem .6rem; border-bottom: 1px solid var(--border); text-align: right; }
+  table.calc td:first-child, table.calc th:first-child { text-align: left; }
+  table.calc tr.sum td { border-bottom: none; font-weight: 800; color: var(--accent); }
+
+  .controls { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .5rem 0; }
+  button { font: inherit; font-size: .85rem; background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+           border-radius: 8px; padding: .4rem .8rem; cursor: pointer; transition: background .15s, border-color .15s; }
+  button:hover { background: #283048; border-color: #3a4360; }
+  button.primary, button.on { background: var(--accent); color: #111; border-color: var(--accent); font-weight: 700; }
+  button:disabled { opacity: .4; cursor: default; }
+  select { font: inherit; font-size: .85rem; background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: .4rem .5rem; max-width: 100%; }
+  .seg { display: inline-flex; }
+  .seg button { border-radius: 0; }
+  .seg button:first-child { border-radius: 8px 0 0 8px; }
+  .seg button:last-child { border-radius: 0 8px 8px 0; }
+  .total { font-size: 2.2rem; font-weight: 800; font-family: var(--mono); color: var(--accent); }
+  .status { min-height: 1.6em; font-size: .9rem; }
+
+  .sqlist { display: flex; flex-wrap: wrap; gap: .3rem; max-height: 24vh; overflow-y: auto; padding: .2rem; }
+  .sq { font-family: var(--mono); font-size: .7rem; padding: .12rem .45rem; border-radius: 6px; border: 1px solid var(--border); cursor: pointer; background: var(--panel2); }
+  .sq.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+
+  ul.checks { list-style: none; padding: 0; margin: .4rem 0; font-family: var(--mono); font-size: .82rem; }
+  ul.checks li { padding: .25rem .5rem .25rem 1.8rem; position: relative; border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  ul.checks li::before { position: absolute; left: .5rem; font-weight: 800; }
+  ul.checks li.ok::before { content: "✓"; color: var(--ok); }
+  ul.checks li.bad { background: #f8717118; }
+  ul.checks li.bad::before { content: "✗"; color: var(--bad); }
+  ul.checks li.skip { opacity: .35; }
+  ul.checks li.skip::before { content: "·"; color: var(--muted); }
+  .verdict { font-weight: 700; font-size: 1rem; margin-top: .4rem; min-height: 2.9em; }
+
+  pre.code { background: #0b0d13; border: 1px solid var(--border); border-radius: 12px; padding: .8rem 0; margin: 0; overflow-x: auto;
+             font-family: var(--mono); font-size: .78rem; line-height: 1.55; }
+  pre.code .ln { display: block; padding: 0 1rem; border-left: 3px solid transparent; transition: background .2s, opacity .2s; }
+  pre.code .ln.hl { background: #facc1514; border-left-color: var(--accent); }
+  pre.code .ln.bad { background: #f8717120; border-left-color: var(--bad); }
+  pre.code .ln.dim { opacity: .45; }
+  .tk-kw { color: #c792ea; } .tk-ty { color: #82aaff; } .tk-str { color: #c3e88d; } .tk-num { color: #f78c6c; }
+  .tk-com { color: #6b7590; font-style: italic; } .tk-fn { color: #ffcb6b; } .tk-mac { color: #89ddff; }
+
+  .bench { display: grid; grid-template-columns: 12em 1fr 1fr; gap: .25rem .8rem; align-items: center; font-size: .8rem; }
+  .bench .hdr { color: var(--muted); font-weight: 600; }
+  .bench .bw { display: flex; align-items: center; gap: .4rem; }
+  .bench .bb { height: .85em; border-radius: 3px; }
+  .bench .v { font-family: var(--mono); color: var(--muted); white-space: nowrap; }
+
+  .fog { position: relative; }
+  .fog::after { content: ""; position: absolute; inset: -10px; pointer-events: none;
+    background: radial-gradient(ellipse at 20% 50%, #0f111700 30%, #0f1117cc 75%), linear-gradient(90deg, #0f1117 0, #0f111700 12%, #0f111700 88%, #0f1117 100%);
+    animation: drift 9s ease-in-out infinite alternate; }
+  @keyframes drift { from { background-position: 0 0; opacity: .85; } to { background-position: 40px 0; opacity: 1; } }
+
+  footer { position: fixed; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center; gap: 1rem; padding: 0 1.5rem;
+           background: #0b0d13; border-top: 1px solid var(--border); }
+  footer .progress { flex: 1; height: 4px; background: var(--panel2); border-radius: 2px; overflow: hidden; }
+  footer .progress div { height: 100%; background: linear-gradient(90deg, #166534, var(--tree), var(--sky), var(--accent)); transition: width .3s; }
+  footer .count { font-family: var(--mono); font-size: .8rem; color: var(--muted); min-width: 4.5em; text-align: right; }
+  footer .hint { font-size: .72rem; color: var(--muted); }
+  .title-grad { background: linear-gradient(90deg, #4ade80, #38bdf8, #facc15); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+  @media (max-width: 900px) {
+    .grid2, .grid-wide, .code-grid, .proof-grid { grid-template-columns: minmax(0, 1fr); }
+    .story { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    h1 { font-size: 2.2rem; } h2 { font-size: 1.5rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Титул -->
+<section class="slide">
+  <div class="inner">
+    <div class="kicker">Advent of Code 2026 · День 3</div>
+    <h1>Foggy Forest<br><span class="title-grad">Квадрати серед дерев</span></h1>
+    <p class="big muted" style="max-width: 40em">Як порахувати всі квадрати з дерев у кутах: спершу вирівняні по сітці, а потім повернуті під будь-яким кутом. І все це однією функцією.</p>
+    <div class="map fog" id="title-map" style="margin-top: 1.6rem"></div>
+    <p class="muted" style="margin-top: 1.4rem; font-size: .85rem">Гортати: <code>→</code> / <code>←</code> / <code>Пробіл</code>. Слайди з анімаціями розкриваються покроково.</p>
+  </div>
+</section>
+
+<!-- Лор -->
+<section class="slide">
+  <div class="inner">
+    <div class="kicker">Історія</div>
+    <h2>Природний ліс чи плантація?</h2>
+    <div class="story">
+      <div class="scene frag">
+        <div class="num">1</div>
+        <h3>Туманний ліс</h3>
+        <p>Потяг зупиняється посеред великого лісу, оповитого туманом.</p>
+      </div>
+      <div class="scene frag">
+        <div class="num">2</div>
+        <h3>По <em>петрикор</em></h3>
+        <p>Ельфи приїхали по петрикор, тобто запах землі після дощу. Найкращий петрикор дають лише <em>природні</em> ліси.</p>
+      </div>
+      <div class="scene frag">
+        <div class="num">3</div>
+        <h3>Сліди плантації</h3>
+        <p>За протоколами лісонасадження дерева саджають рівномірно. Навіть у занедбаній плантації лишаються <em>передбачувані</em> візерунки.</p>
+      </div>
+      <div class="scene frag">
+        <div class="num">4</div>
+        <h3>Наше завдання</h3>
+        <p>Маємо карту дерев <code>#</code> і порожньої землі <code>.</code>.<br>
+           <strong>Ч. 1:</strong> скільки квадратів вирівняно по сітці?<br>
+           <strong>Ч. 2:</strong> а якщо квадрати можуть бути <em>повернуті</em>?</p>
+      </div>
+    </div>
+    <p class="muted frag" style="margin-top:1.2rem; font-size:.85rem">Пасхалка з умови: середній («medium») квадрат має підказку-жарт про гнома-екстрасенса, що втік із в'язниці: «A small medium at large!»</p>
+  </div>
+</section>
+
+<!-- Умова ч.1 -->
+<section class="slide">
+  <div class="inner">
+    <div class="kicker">Частина 1 · Умова</div>
+    <h2>Чотири дерева в кутах квадрата, вирівняного по сітці</h2>
+    <ul class="clean">
+      <li>Квадрат рахується, якщо в усіх <em>чотирьох кутах</em> стоять дерева. Що всередині, неважливо.</li>
+      <li class="frag">Квадрати можуть перетинатися, вкладатися один в один і мати спільні дерева.</li>
+      <li class="frag">У повністю заліснених картах їх багато: суцільний ліс 5×5 містить уже <em>30</em> квадратів.</li>
+    </ul>
+    <div class="panel viz" data-viz="cond" style="margin-top:1rem; min-height: 280px"></div>
+  </div>
+</section>
+
+<!-- Ключова ідея -->
+<section class="slide">
+  <div class="inner">
+    <div class="kicker">Ключова ідея · для обох частин</div>
+    <h2>Квадрат повністю задається однією стороною</h2>
+    <div class="proof-grid">
+      <div>
+        <ol class="proof">
+          <li class="frag">Беремо пару дерев <span class="mono">a</span>, <span class="mono">b</span> і вважаємо їх сусідніми кутами.</li>
+          <li class="frag">Вектор сторони: <span class="mono">v = b − a</span>.</li>
+          <li class="frag">Сусідня сторона — це <span class="mono">v</span>, повернутий на 90°:<br><span class="mono">(x, y) → (−y, x)</span>.<br><span class="muted">Це <code>v.rotate(IVec2::Y)</code>, тобто множення на «уявну одиницю». Скалярний добуток <span class="mono">x·(−y) + y·x = 0</span>, а довжина та сама.</span></li>
+          <li class="frag"><span class="mono">c = b + rot(v)</span>: чи є там дерево?</li>
+          <li class="frag"><span class="mono">d = a + rot(v) = a − b + c</span>: а там? Якщо так, маємо квадрат <span class="mono">a → b → c → d</span>.</li>
+        </ol>
+        <p class="muted frag" style="font-size:.85rem">Важливо: <code>y</code> росте <em>вниз</em> (номер рядка), тому на екрані цей поворот виглядає як поворот <em>за годинниковою стрілкою</em>.</p>
+      </div>
+      <div class="panel viz" data-viz="idea"></div>
+    </div>
+  </div>
+</section>
+
+<!-- Унікальність -->
+<section class="slide">
+  <div class="inner">
+    <div class="kicker">Ключова ідея · без дублікатів</div>
+    <h2>Чому кожен квадрат рахується рівно один раз</h2>
+    <div class="proof-grid">
+      <div>
+        <ol class="proof">
+          <li class="frag">Обхід <span class="mono">a → b → c → d</span> завжди йде за годинниковою стрілкою, тож вектори чотирьох сторін — це <span class="mono">v, rot v, rot²v, rot³v</span>.</li>
+          <li class="frag">Код пропускає пару, якщо <code>a.x &gt;= b.x || a.y &lt; b.y</code>. Отже, лишаються лише <span class="mono">v</span> з чверті<br><span class="mono">Q: x &gt; 0, y ≤ 0</span> <span class="muted">(праворуч і вгору або рівно праворуч)</span>.</li>
+          <li class="frag">Чотири повороти Q:<br><span class="mono">x&gt;0,y≤0 · x≥0,y&gt;0 · x&lt;0,y≥0 · x≤0,y&lt;0</span><br>Вони покривають усі ненульові вектори, і без перетинів.</li>
+          <li class="frag">Тому рівно <em>одна</em> сторона кожного квадрата лежить у Q, тож кожен квадрат рахується рівно один раз. <strong style="color:var(--ok)">∎</strong></li>
+          <li class="frag">Частина 1 — це додатково <code>a.y == b.y</code>: сторона з Q горизонтальна ⇔ квадрат вирівняний по сітці.</li>
+        </ol>
+      </div>
+      <div class="panel">
+        <div class="grid2" style="gap:1rem; align-items:center">
+          <div class="map" id="qplane"></div>
+          <div class="map" id="qsquare"></div>
+        </div>
+        <p class="viz-cap muted" id="qinfo" style="margin-top:.6rem"></p>
+        <p class="muted" style="font-size:.75rem; margin:0">Клікніть будь-яку точку на площині, щоб обрати вектор сторони <span class="mono">v</span>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Перевірка пари -->
+<section class="slide" id="slide-pair">
+  <div class="inner">
+    <div class="kicker">Спробуйте самі · одна пара дерев</div>
+    <h2>Що робить код з однією парою (a, b)</h2>
+    <div class="grid-wide">
+      <div>
+        <div class="controls">
+          <div class="seg" id="pc-mode"><button data-m="1">Частина 1</button><button data-m="2" class="on">Частина 2</button></div>
+          <button id="pc-next" class="primary">Наступний квадрат ▶</button>
+          <button id="pc-rand">Випадкова пара</button>
+        </div>
+        <div class="map edit" id="pc-map" style="max-width: 420px"></div>
+        <div class="status muted" id="pc-hint"></div>
+      </div>
+      <div>
+        <script type="text/plain" class="rust" data-id="pc-code">.flat_map(|[a, b]| {
+    if a.x >= b.x || a.y < b.y || !pred(a, b) {
+        return None;
+    }
+    let c = (b - a).rotate(IVec2::Y) + b;
+    if !grid.contains_copy_at(c, b'#') {
+        return None;
+    }
+    let d = a - b + c;
+    if !grid.contains_copy_at(d, b'#') {
+        return None;
+    }
+    Some([a, b, c, d])
+})</script>
+        <ul class="checks" id="pc-checks"></ul>
+        <div class="verdict" id="pc-verdict"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Код -->
+<section class="slide">
+  <div class="inner">
+    <div class="kicker">Код</div>
+    <h2>Одна функція: перебрати пари, добудувати квадрат</h2>
+    <div class="code-grid">
+      <script type="text/plain" class="rust">pub fn count_squares(input: &str, pred: impl Fn(IVec2, IVec2) -> bool) -> usize {
+    let grid = advent_utils::parse::ascii_grid(input);
+
+    let trees = grid
+        .entries_copy()
+        .flat_map(|(p, v)| (v == b'#').then(|| p))
+        .collect::<Vec<_>>();
+
+    trees
+        .iter()
+        .copied()
+        .flat_map(|a| trees.iter().copied().map(move |b| [a, b]))
+        .flat_map(|[a, b]| {
+            if a.x >= b.x || a.y < b.y || !pred(a, b) {
+                return None;
+            }
+            let c = (b - a).rotate(IVec2::Y) + b;
+            if !grid.contains_copy_at(c, b'#') {
+                return None;
+            }
+            let d = a - b + c;
+            if !grid.contains_copy_at(d, b'#') {
+                return None;
+            }
+            Some([a, b, c, d])
+        })
+        .count()
+}</script>
+      <div>
+        <script type="text/plain" class="rust" data-hl="2,6">pub fn part1(file_content: &str) -> usize {
+    count_squares(file_content, |a, b| a.y == b.y)
+}
+
+pub fn part2(file_content: &str) -> usize {
+    count_squares(file_content, |_, _| true)
+}</script>
+        <ul class="clean" style="margin-top:.8rem">
+          <li>Частини відрізняються лише <em>предикатом</em>: у частині 1 сторона <code>a → b</code> горизонтальна.</li>
+          <li class="frag">Перебираємо <em>усі впорядковані пари</em> дерев. Пари <code>a == b</code> відсікає умова <code>a.x &gt;= b.x</code>.</li>
+          <li class="frag">Спершу дешеві порівняння, потім <code>pred</code>, і лише тоді звертання до сітки.</li>
+          <li class="frag">«Чи є дерево» — це індексація в сітку, без <code>HashSet</code>. Поза картою виходить <code>false</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Пісочниця -->
+<section class="slide" id="slide-sandbox">
+  <div class="inner">
+    <div class="kicker">Спробуйте самі · пісочниця</div>
+    <h2>Малюйте ліс і рахуйте квадрати</h2>
+    <div class="grid-wide">
+      <div>
+        <div class="map edit" id="sb-map" style="max-width: 460px"></div>
+        <p class="muted" style="font-size:.75rem; margin:.4rem 0 0">Клік по клітинці додає або прибирає дерево.</p>
+      </div>
+      <div>
+        <div class="controls">
+          <div class="seg" id="sb-mode"><button data-m="1" class="on">Частина 1</button><button data-m="2">Частина 2</button></div>
+        </div>
+        <div class="controls">
+          <select id="sb-preset" aria-label="Приклад"></select>
+        </div>
+        <div class="controls">
+          <button data-size="5">Порожня 5×5</button>
+          <button data-size="7">7×7</button>
+          <button data-size="9">9×9</button>
+          <button id="sb-rand">Випадкова</button>
+        </div>
+        <div><span class="muted">Квадратів:</span> <span class="total" id="sb-total">0</span> <span class="muted" id="sb-expect" style="font-size:.85rem"></span></div>
+        <div class="controls">
+          <button id="sb-prev">◀</button>
+          <button id="sb-all">Усі</button>
+          <button id="sb-next">▶</button>
+          <span class="muted mono" id="sb-cur" style="font-size:.8rem"></span>
+        </div>
+        <div class="sqlist panel" id="sb-list"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Продуктивність -->
+<section class="slide">
+  <div class="inner">
+    <div class="kicker">Продуктивність</div>
+    <h2>Від 8.3 / 19.1 ms до 1.6 / 4.0 ms</h2>
+    <div class="grid-wide">
+      <div class="panel">
+        <div class="bench" id="bench"></div>
+        <p class="muted" style="font-size:.72rem; margin-bottom:0">Медіани з <code>benches.txt</code> (divan), у мілісекундах.</p>
+      </div>
+      <div>
+        <ul class="clean">
+          <li>Карта 141×141, <em>1574</em> дерева. Отже, <span class="mono">1574² ≈ 2.48 млн</span> впорядкованих пар: <em>O(T²)</em>.</li>
+          <li class="frag">Умову чверті Q проходить приблизно ¼ пар, тобто 627 572. Для кожної з них у частині 2 робимо до двох звертань до сітки.</li>
+          <li class="frag">У частині 1 лишаються лише пари з одного рядка, а це всього 9 350. Тож 1.6 ms — це майже чиста вартість перебору пар.</li>
+          <li class="frag">Найбільший виграш дала заміна <code>HashSet</code> на <em>пряму індексацію сітки</em> (×3 у частині 2) і відмова від <code>array_combinations</code>.</li>
+          <li class="frag">Перепис на цикли, <code>then_some → then</code> та інші дрібниці вже нічого помітно не змінили.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Підсумок -->
+<section class="slide">
+  <div class="inner">
+    <div class="kicker">Підсумок</div>
+    <h2>Три ідеї, які розв'язують задачу</h2>
+    <ul class="clean big">
+      <li class="frag">Квадрат задається <em>однією стороною</em>: <span class="mono">c = b + rot(b − a)</span>, <span class="mono">d = a − b + c</span>, де <span class="mono">rot(x, y) = (−y, x)</span>.</li>
+      <li class="frag">Щоб не рахувати двічі, беремо лише сторону з <em>чверті</em> <span class="mono">x &gt; 0, y ≤ 0</span>. Вона в кожного квадрата рівно одна.</li>
+      <li class="frag">Частини відрізняються лише <em>предикатом</em>: <code>a.y == b.y</code> проти <code>true</code>.</li>
+    </ul>
+  </div>
+</section>
+
+<footer>
+  <button id="nav-prev" aria-label="Попередній слайд">←</button>
+  <button id="nav-next" aria-label="Наступний слайд">→</button>
+  <div class="progress"><div id="progress-bar"></div></div>
+  <span class="hint">← → Пробіл · Home / End</span>
+  <span class="count" id="counter"></span>
+</footer>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+  // ---------- domain ----------
+  const PALETTE = ['#facc15', '#38bdf8', '#f472b6', '#4ade80', '#fb923c', '#a78bfa', '#2dd4bf', '#f87171'];
+  const ARROW = ['#facc15', '#38bdf8', '#f472b6', '#a78bfa', '#e8eaf0'];
+
+  const parse = s => {
+    const rows = s.trim().split('\n').map(r => r.trim());
+    return { w: rows[0].length, h: rows.length, c: rows.map(r => [...r].map(ch => ch === '#')) };
+  };
+  const empty = n => ({ w: n, h: n, c: [...Array(n)].map(() => Array(n).fill(false)) });
+  const has = (g, p) => p.x >= 0 && p.y >= 0 && p.x < g.w && p.y < g.h && g.c[p.y][p.x];
+  const treesOf = g => {
+    const t = [];
+    for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) if (g.c[y][x]) t.push({ x, y });
+    return t;
+  };
+  const rot = v => ({ x: -v.y, y: v.x });
+  const add = (a, b) => ({ x: a.x + b.x, y: a.y + b.y });
+  const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y });
+  const eq = (a, b) => a && b && a.x === b.x && a.y === b.y;
+  const fmt = p => `(${p.x}, ${p.y})`;
+
+  function findSquares(g, rotated) {
+    const trees = treesOf(g), out = [];
+    for (const a of trees) for (const b of trees) {
+      if (a.x >= b.x || a.y < b.y || (!rotated && a.y !== b.y)) continue;
+      const r = rot(sub(b, a));
+      const c = add(b, r);
+      if (!has(g, c)) continue;
+      const d = add(a, r);
+      if (!has(g, d)) continue;
+      out.push([a, b, c, d]);
+    }
+    return out;
+  }
+
+  // ---------- presets from the statement ----------
+  const P1 = [
+    ['#...#\n.....\n.....\n.....\n#...#', 1],
+    ['.#..#\n.....\n.....\n.#..#\n.....', 1],
+    ['.....\n.....\n.##..\n.##..\n.....', 1],
+    ['#.###\n.##.#\n##.##\n.#.#.\n.##.#', 1],
+    ['#..#\n.##.\n.##.\n#..#', 2],
+    ['#...#\n.....\n..#.#\n.....\n#.#.#', 2],
+    ['#...#..\n.......\n..#...#\n.......\n#...#..\n.......\n..#...#', 2],
+    ['.##..\n.##.#\n.....\n#.##.\n..##.', 2],
+    ['#.#.#\n.....\n#.#.#\n.....\n#.#.#', 5],
+    ['#####\n#####\n#####\n#####\n#####', 30],
+  ];
+  const P2 = [
+    ['#...#\n.....\n.....\n.....\n#...#', 1],
+    ['.#...\n....#\n.....\n#....\n...#.', 1],
+    ['..#..\n.....\n#...#\n.....\n..#..', 1],
+    ['....#..\n.......\n#......\n.......\n......#\n.......\n..#....', 1],
+    ['#..#..#\n.......\n.......\n#..#..#\n.......\n.......\n#..#..#', 6],
+    ['..#....\n....#..\n.#....#\n...#...\n#....#.\n..#....\n....#..', 6],
+    ['#.###\n.##.#\n##.##\n.#.#.\n.##.#', 5],
+    [Array(7).fill('#######').join('\n'), 196],
+  ];
+
+  // ---------- map rendering ----------
+  let uid = 0;
+  const treeGlyph = (cx, cy, k = 1) =>
+    `<g pointer-events="none"><rect x="${cx - 1.5 * k}" y="${cy + 4 * k}" width="${3 * k}" height="${6 * k}" fill="#7c5a3a"/>` +
+    `<path d="M${cx},${cy - 11 * k} L${cx + 8 * k},${cy + 5 * k} L${cx - 8 * k},${cy + 5 * k} Z" fill="#22c55e"/></g>`;
+
+  function mapSVG(g, o = {}) {
+    const S = 30, P = o.pad || 0, id = 'm' + uid++;
+    const W = (g.w + 2 * P) * S, H = (g.h + 2 * P) * S;
+    const X = x => (x + P) * S + S / 2, Y = y => (y + P) * S + S / 2;
+    let s = '<defs>' + ARROW.map((c, i) =>
+      `<marker id="${id}-a${i}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="${c}"/></marker>`
+    ).join('') + '</defs>';
+    for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) {
+      const cx = X(x), cy = Y(y), t = g.c[y][x];
+      s += `<rect class="cell" data-x="${x}" data-y="${y}" x="${cx - S / 2 + 1}" y="${cy - S / 2 + 1}" width="${S - 2}" height="${S - 2}" rx="4" fill="${t ? '#14281d' : '#161a25'}"/>`;
+      s += t ? treeGlyph(cx, cy) : `<circle cx="${cx}" cy="${cy}" r="1.8" fill="#3a4360" pointer-events="none"/>`;
+    }
+    const sel = o.sel ?? -1;
+    (o.squares || []).forEach((q, i) => {
+      const on = sel === i;
+      if (sel >= 0 && !on && o.hideOthers) return;
+      const col = PALETTE[i % PALETTE.length];
+      const pts = q.map(p => `${X(p.x)},${Y(p.y)}`).join(' ');
+      s += `<polygon points="${pts}" fill="${col}" fill-opacity="${on ? .16 : 0}" stroke="${col}" stroke-width="${on ? 3 : 1.6}" stroke-linejoin="round" opacity="${sel >= 0 && !on ? .13 : .9}" pointer-events="none"/>`;
+      if (on) q.forEach(p => { s += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="9" fill="none" stroke="${col}" stroke-width="2.5" pointer-events="none"/>`; });
+    });
+    if (o.extra) {
+      const arrow = (p, q, ci, dash) => {
+        const x1 = X(p.x), y1 = Y(p.y), x2 = X(q.x), y2 = Y(q.y);
+        const L = Math.hypot(x2 - x1, y2 - y1) || 1, sh = 9;
+        const ex = x2 - (x2 - x1) / L * sh, ey = y2 - (y2 - y1) / L * sh;
+        const sx = x1 + (x2 - x1) / L * 6, sy = y1 + (y2 - y1) / L * 6;
+        return `<line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="${ARROW[ci]}" stroke-width="3" ${dash ? 'stroke-dasharray="6 4"' : ''} marker-end="url(#${id}-a${ci})" pointer-events="none"/>`;
+      };
+      const label = (p, text, col, dx = 0, dy = -14) =>
+        `<text x="${X(p.x) + dx}" y="${Y(p.y) + dy}" text-anchor="middle" font-size="14" font-weight="800" fill="${col}" stroke="#0f1117" stroke-width="4" paint-order="stroke" pointer-events="none">${text}</text>`;
+      const ring = (p, col, dash) =>
+        `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="12" fill="none" stroke="${col}" stroke-width="2.5" ${dash ? 'stroke-dasharray="4 3"' : ''} pointer-events="none"/>`;
+      const poly = (ps, col, dash) =>
+        `<polygon points="${ps.map(p => `${X(p.x)},${Y(p.y)}`).join(' ')}" fill="${col}" fill-opacity="${dash ? 0 : .14}" stroke="${col}" stroke-width="2" ${dash ? 'stroke-dasharray="5 4"' : ''} pointer-events="none"/>`;
+      s += o.extra({ arrow, label, ring, poly });
+    }
+    return `<svg viewBox="0 0 ${W} ${H}">${s}</svg>`;
+  }
+
+  const cellOf = e => {
+    const r = e.target.closest('.cell');
+    return r ? { x: +r.dataset.x, y: +r.dataset.y } : null;
+  };
+
+  function rng(seed) {
+    return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  }
+
+  // ---------- title ----------
+  (function setupTitle() {
+    const rand = rng(2026), g = { w: 26, h: 7, c: [] };
+    for (let y = 0; y < g.h; y++) g.c.push([...Array(g.w)].map(() => rand() < .42));
+    const squares = findSquares(g, true);
+    const el = $('#title-map');
+    const tick = () => {
+      el.innerHTML = mapSVG(g, { squares, sel: Math.floor(rand() * squares.length), hideOthers: true });
+    };
+    tick();
+    setInterval(tick, 1300);
+  })();
+
+  // ---------- sandbox opener (used by presets) ----------
+  let openInSandbox = () => {};
+
+  // ---------- unique side: vector plane ----------
+  (function setupPlane() {
+    const R = 4, S = 30, M = 14, W = (2 * R + 1) * S + 2 * M;
+    const elP = $('#qplane'), elS = $('#qsquare'), info = $('#qinfo');
+    let v = { x: 2, y: 1 };
+    const inQ = p => p.x > 0 && p.y <= 0;
+    const px = x => M + (x + R) * S + S / 2;
+    const render = () => {
+      const rs = [v, rot(v), rot(rot(v)), rot(rot(rot(v)))];
+      const k = rs.findIndex(inQ);
+      let s = `<defs>${ARROW.map((c, i) => `<marker id="qp-a${i}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="${c}"/></marker>`).join('')}</defs>`;
+      s += `<rect x="${px(.5) - S / 2}" y="${px(-R - .5) - S / 2}" width="${R * S}" height="${(R + 1) * S}" fill="#facc1514" stroke="#facc1566" stroke-dasharray="4 3"/>`;
+      s += `<text x="${px(R) + 8}" y="${px(-R) - 2}" text-anchor="end" font-size="18" font-weight="800" fill="#facc15">Q</text>`;
+      s += `<line x1="${M}" y1="${px(0)}" x2="${W - M}" y2="${px(0)}" stroke="#3a4360"/><line x1="${px(0)}" y1="${M}" x2="${px(0)}" y2="${W - M}" stroke="#3a4360"/>`;
+      s += `<text x="${W - M}" y="${px(0) - 5}" text-anchor="end" font-size="10" fill="#9aa3b5">x</text><text x="${px(0) + 5}" y="${W - M}" font-size="10" fill="#9aa3b5">y ↓</text>`;
+      for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) {
+        s += `<circle class="pt" data-x="${x}" data-y="${y}" cx="${px(x)}" cy="${px(y)}" r="${x || y ? 4 : 5}" fill="${x || y ? '#3a4360' : '#e8eaf0'}" style="cursor:${x || y ? 'pointer' : 'default'}"/>`;
+        s += `<circle class="pt" data-x="${x}" data-y="${y}" cx="${px(x)}" cy="${px(y)}" r="13" fill="transparent" style="cursor:pointer"/>`;
+      }
+      rs.forEach((r, i) => {
+        const on = i === k;
+        s += `<line x1="${px(0)}" y1="${px(0)}" x2="${px(r.x)}" y2="${px(r.y)}" stroke="${ARROW[i]}" stroke-width="${on ? 5 : 3}" opacity="${on ? 1 : .6}" marker-end="url(#qp-a${i})" pointer-events="none"/>`;
+        s += `<text x="${px(r.x) + (r.x >= 0 ? 12 : -12)}" y="${px(r.y) + (r.y > 0 ? 20 : -10)}" text-anchor="middle" font-size="15" font-weight="800" fill="${ARROW[i]}" stroke="#0f1117" stroke-width="3" paint-order="stroke" pointer-events="none">${['v', 'rot v', 'rot²v', 'rot³v'][i]}</text>`;
+      });
+      elP.innerHTML = `<svg viewBox="0 0 ${W} ${W}">${s}</svg>`;
+
+      // the square itself
+      const p = [{ x: 0, y: 0 }];
+      for (let i = 0; i < 3; i++) p.push(add(p[i], rs[i]));
+      const mx = Math.min(...p.map(q => q.x)), my = Math.min(...p.map(q => q.y));
+      const pts = p.map(q => ({ x: q.x - mx, y: q.y - my }));
+      const n = Math.max(...pts.map(q => Math.max(q.x, q.y))) + 1;
+      const names = ['a', 'b', 'c', 'd'];
+      const g = empty(n);
+      pts.forEach(q => { g.c[q.y][q.x] = true; });
+      elS.innerHTML = mapSVG(g, {
+        pad: 1,
+        extra: ({ arrow, label }) =>
+          pts.map((q, i) => arrow(q, pts[(i + 1) % 4], i, i !== k)).join('') +
+          pts.map((q, i) => label(q, names[(i - k + 4) % 4], i === k ? '#facc15' : '#e8eaf0')).join(''),
+      });
+      const r = rs[k];
+      info.innerHTML = `Сторони: ${rs.map((r, i) => `<span class="mono" style="color:${ARROW[i]}">${fmt(r)}</span>`).join(' · ')}.<br>` +
+        `У Q лежить лише <span class="mono" style="color:${ARROW[k]}">${fmt(r)}</span>, тож код почне квадрат саме з цієї сторони: a → b.` +
+        (r.y === 0 ? ' <em>Сторона горизонтальна, тому квадрат рахується і в частині 1.</em>' : ' <span class="muted">Сторона не горизонтальна, тому в частині 1 квадрат не рахується.</span>');
+    };
+    elP.addEventListener('click', e => {
+      const t = e.target.closest('.pt');
+      if (!t) return;
+      const x = +t.dataset.x, y = +t.dataset.y;
+      if (x || y) { v = { x, y }; render(); }
+    });
+    render();
+  })();
+
+  // ---------- pair checker ----------
+  (function setupPair() {
+    const g = parse('#..#..#\n.....#.\n.#.....\n#..#..#\n.....#.\n..#....\n#..#..#');
+    const map = $('#pc-map'), checksEl = $('#pc-checks'), verdict = $('#pc-verdict'), hint = $('#pc-hint');
+    let mode = 2, a = null, b = null, cycle = -1;
+    const codeLines = () => $$('#pc-code .ln');
+    const highlight = (hl, bad) => {
+      codeLines().forEach((ln, i) => {
+        ln.classList.remove('hl', 'bad', 'dim');
+        if (!hl.length && !bad.length) return;
+        ln.classList.add(bad.includes(i + 1) ? 'bad' : hl.includes(i + 1) ? 'hl' : 'dim');
+      });
+    };
+    const placeholder = () => [
+      'a.x < b.x', 'a.y >= b.y', mode === 1 ? 'pred: a.y == b.y' : 'pred: true',
+      'c = b + rot(v)', 'd = a − b + c',
+    ].map(t => ({ t, cls: 'skip' }));
+    const render = () => {
+      let extra = () => '', checks = placeholder(), verdictHtml = '';
+      if (!a) {
+        hint.textContent = 'Клікніть дерево, щоб обрати a.';
+        highlight([], []);
+      } else if (!b) {
+        hint.textContent = 'Тепер клікніть друге дерево, щоб обрати b.';
+        extra = ({ label, ring }) => ring(a, ARROW[0]) + label(a, 'a', ARROW[0]);
+        highlight([], []);
+      } else {
+        hint.textContent = 'Клік по дереву почне нову пару.';
+        const v = sub(b, a), r = rot(v), c = add(b, r), d = add(a, r);
+        const c1 = a.x < b.x, c2 = a.y >= b.y, c3 = mode === 2 || a.y === b.y;
+        const cc = has(g, c), dd = has(g, d);
+        const where = p => (p.x < 0 || p.y < 0 || p.x >= g.w || p.y >= g.h) ? 'поза картою' : (has(g, p) ? 'дерево' : 'порожньо');
+        const steps = [
+          { t: `a.x < b.x   ${a.x} < ${b.x}`, ok: c1 },
+          { t: `a.y >= b.y  ${a.y} >= ${b.y}`, ok: c2 },
+          { t: mode === 1 ? `pred: a.y == b.y  ${a.y} == ${b.y}` : 'pred: true', ok: c3 },
+          { t: `c = b + rot${fmt(v)} = ${fmt(c)} → ${where(c)}`, ok: cc },
+          { t: `d = a − b + c = ${fmt(d)} → ${where(d)}`, ok: dd },
+        ];
+        let failed = -1;
+        checks = steps.map((st, i) => {
+          if (failed >= 0) return { ...st, cls: 'skip' };
+          if (!st.ok) { failed = i; return { ...st, cls: 'bad' }; }
+          return { ...st, cls: 'ok' };
+        });
+        if (failed >= 0 && failed < 3) highlight([], [2, 3]);
+        else if (failed === 3) highlight([5], [6, 7]);
+        else if (failed === 4) highlight([5, 6, 9], [10, 11]);
+        else highlight([2, 5, 6, 9, 10, 13], []);
+        const okAll = failed < 0;
+        verdictHtml = okAll
+          ? `<span style="color:var(--ok)">✓ Квадрат зараховано</span>`
+          : failed < 3
+            ? `<span style="color:var(--bad)">✗ Пару відкинуто ще до перевірки сітки</span>` + (failed < 2 ? `<span class="muted" style="font-weight:400"> (квадрат, якщо він є, порахують з іншої сторони)</span>` : '')
+            : `<span style="color:var(--bad)">✗ Немає дерева в куті ${failed === 3 ? 'c' : 'd'}</span>`;
+        extra = ({ arrow, label, ring, poly }) =>
+          poly([a, b, c, d], okAll ? '#4ade80' : '#9aa3b5', !okAll) +
+          arrow(a, b, 0) + arrow(b, c, 1, !cc) + arrow(a, d, 1, true) +
+          ring(a, ARROW[0]) + ring(b, ARROW[0]) + ring(c, ARROW[1], !cc) + ring(d, ARROW[2], !dd) +
+          label(a, 'a', ARROW[0]) + label(b, 'b', ARROW[0]) + label(c, 'c', ARROW[1]) + label(d, 'd', ARROW[2]);
+      }
+      map.innerHTML = mapSVG(g, { pad: 1, extra });
+      checksEl.innerHTML = checks.map(c => `<li class="${c.cls}">${c.t}</li>`).join('');
+      verdict.innerHTML = verdictHtml;
+    };
+    map.addEventListener('click', e => {
+      const p = cellOf(e);
+      if (!p || !has(g, p)) return;
+      if (!a || b) { a = p; b = null; }
+      else if (eq(a, p)) a = null;
+      else b = p;
+      render();
+    });
+    $('#pc-mode').addEventListener('click', e => {
+      const m = e.target.closest('button')?.dataset.m;
+      if (!m) return;
+      mode = +m; cycle = -1;
+      $$('#pc-mode button').forEach(x => x.classList.toggle('on', x.dataset.m === m));
+      render();
+    });
+    $('#pc-next').addEventListener('click', () => {
+      const sq = findSquares(g, mode === 2);
+      if (!sq.length) return;
+      cycle = (cycle + 1) % sq.length;
+      [a, b] = sq[cycle];
+      render();
+    });
+    $('#pc-rand').addEventListener('click', () => {
+      const t = treesOf(g);
+      a = t[Math.floor(Math.random() * t.length)];
+      do b = t[Math.floor(Math.random() * t.length)]; while (eq(a, b));
+      render();
+    });
+    render();
+  })();
+
+  // ---------- sandbox ----------
+  (function setupSandbox() {
+    const map = $('#sb-map'), list = $('#sb-list'), total = $('#sb-total'), cur = $('#sb-cur'), expect = $('#sb-expect'), preset = $('#sb-preset');
+    let g = parse(P1[8][0]), mode = 1, sel = -1, squares = [], expected = null;
+    const all = [...P1.map((x, i) => ({ src: x[0], exp: x[1], part: 1, name: `Ч1 · приклад ${i + 1}` })),
+                 ...P2.map((x, i) => ({ src: x[0], exp: x[1], part: 2, name: `Ч2 · приклад ${i + 1}` }))];
+    preset.innerHTML = '<option value="">— приклад з умови —</option>' +
+      '<optgroup label="Частина 1">' + all.filter(x => x.part === 1).map(x => `<option value="${all.indexOf(x)}">${x.name} (очікується ${x.exp})</option>`).join('') + '</optgroup>' +
+      '<optgroup label="Частина 2">' + all.filter(x => x.part === 2).map(x => `<option value="${all.indexOf(x)}">${x.name} (очікується ${x.exp})</option>`).join('') + '</optgroup>';
+    const recompute = () => { squares = findSquares(g, mode === 2); sel = -1; render(); };
+    const render = () => {
+      $$('#sb-mode button').forEach(b => b.classList.toggle('on', +b.dataset.m === mode));
+      map.innerHTML = mapSVG(g, { squares, sel });
+      total.textContent = squares.length;
+      expect.innerHTML = expected && expected.part === mode
+        ? (squares.length === expected.exp ? `<span style="color:var(--ok)">✓ як в умові (${expected.exp})</span>` : `умова: ${expected.exp}`)
+        : '';
+      cur.textContent = sel >= 0 ? `${sel + 1} / ${squares.length}` : squares.length ? 'показано всі' : '';
+      list.innerHTML = squares.length
+        ? squares.map((q, i) => {
+            const v = sub(q[1], q[0]);
+            return `<span class="sq ${i === sel ? 'on' : ''}" data-i="${i}" style="color:${PALETTE[i % PALETTE.length]}">a${fmt(q[0])} v(${v.x},${v.y})</span>`;
+          }).join('')
+        : '<span class="muted" style="font-size:.8rem">Квадратів немає.</span>';
+    };
+    map.addEventListener('click', e => {
+      const p = cellOf(e);
+      if (!p) return;
+      g.c[p.y][p.x] = !g.c[p.y][p.x];
+      expected = null; preset.value = '';
+      recompute();
+    });
+    list.addEventListener('mouseover', e => {
+      const t = e.target.closest('.sq');
+      if (t && +t.dataset.i !== sel) { sel = +t.dataset.i; render(); }
+    });
+    list.addEventListener('click', e => {
+      const t = e.target.closest('.sq');
+      if (t) { sel = +t.dataset.i; render(); }
+    });
+    $('#sb-mode').addEventListener('click', e => {
+      const m = e.target.closest('button')?.dataset.m;
+      if (m) { mode = +m; recompute(); }
+    });
+    $('#sb-prev').addEventListener('click', () => { if (squares.length) { sel = sel <= 0 ? squares.length - 1 : sel - 1; render(); } });
+    $('#sb-next').addEventListener('click', () => { if (squares.length) { sel = (sel + 1) % squares.length; render(); } });
+    $('#sb-all').addEventListener('click', () => { sel = -1; render(); });
+    $$('[data-size]').forEach(b => b.addEventListener('click', () => { g = empty(+b.dataset.size); expected = null; preset.value = ''; recompute(); }));
+    $('#sb-rand').addEventListener('click', () => {
+      const n = 9, r = rng(Math.floor(Math.random() * 1e9));
+      g = empty(n);
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) g.c[y][x] = r() < .4;
+      expected = null; preset.value = '';
+      recompute();
+    });
+    preset.addEventListener('change', () => {
+      if (preset.value === '') return;
+      const x = all[+preset.value];
+      g = parse(x.src); mode = x.part; expected = x;
+      recompute();
+    });
+    openInSandbox = (src, part) => {
+      const x = all.find(y => y.src === src && y.part === part);
+      g = parse(src); mode = part; expected = x || null;
+      preset.value = x ? all.indexOf(x) : '';
+      recompute();
+      show(slides.indexOf($('#slide-sandbox')), true);
+    };
+    recompute();
+  })();
+
+  // ---------- benchmarks ----------
+  (function setupBench() {
+    const data = [
+      ['Початкова версія', 8.346, 19.12],
+      ['Інлайн хешу дерев', 5.908, 19.25],
+      ['Параметр pred', 6.911, 20.51],
+      ['Злиття фільтрів', 4.647, 22.48],
+      ['Сітка замість HashSet', 2.799, 6.162],
+      ['Лише permutations(2)', 1.642, 4.005],
+      ['contains_copy_at', 1.63, 3.962],
+      ['Інверсія умови', 1.623, 3.914],
+      ['then_some → then', 1.623, 3.956],
+      ['Цикли', 1.626, 4.24],
+      ['Обчислення d', 1.631, 3.953],
+    ];
+    const max = 22.48;
+    const bar = (v, color) =>
+      `<div class="bw"><div class="bb" style="width:${Math.max(1, v / max * 100)}%;background:${color}"></div><span class="v">${v}</span></div>`;
+    $('#bench').innerHTML =
+      '<span class="hdr">етап</span><span class="hdr">частина 1</span><span class="hdr">частина 2</span>' +
+      data.map(([n, a, b]) => `<span>${n}</span>${bar(a, 'var(--tree)')}${bar(b, 'var(--sky)')}`).join('');
+  })();
+
+  // ---------- code highlighting ----------
+  const KW = new Set('fn let mut for in if else match impl struct enum const pub return move type where as use mod'.split(' '));
+  const LIT = new Set('Self self Some None Ok Err true false'.split(' '));
+  function highlight(src) {
+    const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const re = /(\/\/[^\n]*)|(#\[[^\]]*\])|(b?'[^'\n]*'|"(?:[^"\\]|\\.)*")|\b([A-Za-z_][A-Za-z0-9_]*)\b(\s*\()?|\b(\d+)\b/g;
+    let out = '', last = 0, m;
+    while ((m = re.exec(src))) {
+      out += esc(src.slice(last, m.index));
+      last = re.lastIndex;
+      if (m[1]) out += `<span class="tk-com">${esc(m[1])}</span>`;
+      else if (m[2]) out += `<span class="tk-mac">${esc(m[2])}</span>`;
+      else if (m[3]) out += `<span class="tk-str">${esc(m[3])}</span>`;
+      else if (m[4]) {
+        const w = m[4];
+        const cls = KW.has(w) || LIT.has(w) ? 'tk-kw' : /^[A-Z]/.test(w) ? 'tk-ty' : m[5] ? 'tk-fn' : '';
+        out += cls ? `<span class="${cls}">${w}</span>` : w;
+        if (m[5]) out += esc(m[5]);
+      } else if (m[6]) out += `<span class="tk-num">${m[6]}</span>`;
+    }
+    return out + esc(src.slice(last));
+  }
+  function parseRanges(s) {
+    const set = new Set();
+    (s || '').split(',').filter(Boolean).forEach(part => {
+      const [a, b] = part.split('-').map(Number);
+      for (let i = a; i <= (b || a); i++) set.add(i);
+    });
+    return set;
+  }
+  $$('script.rust').forEach(node => {
+    const hl = parseRanges(node.dataset.hl);
+    const lines = highlight(node.textContent.replace(/^\n/, '')).split('\n');
+    const pre = document.createElement('pre');
+    pre.className = 'code';
+    if (node.dataset.id) pre.id = node.dataset.id;
+    pre.innerHTML = lines.map((l, i) => {
+      const cls = hl.size ? (hl.has(i + 1) ? 'hl' : 'dim') : '';
+      return `<span class="ln ${cls}">${l || ' '}</span>`;
+    }).join('');
+    node.replaceWith(pre);
+  });
+
+  // ---------- step-by-step visualization ----------
+  const IDEA = (() => {
+    const g = empty(7);
+    const a = { x: 0, y: 3 }, b = { x: 3, y: 1 }, c = { x: 5, y: 4 }, d = { x: 2, y: 6 };
+    [a, b, c, d, { x: 1, y: 1 }, { x: 4, y: 5 }, { x: 6, y: 0 }, { x: 5, y: 2 }, { x: 1, y: 5 }].forEach(p => { g.c[p.y][p.x] = true; });
+    return { g, a, b, c, d };
+  })();
+  const vizView = (step, title, body, cap) =>
+    `<div class="viz-step">${step}</div><h3 style="margin:0">${title}</h3><div class="map" style="max-width:340px; width:100%; margin:0 auto">${body}</div><p class="viz-cap">${cap}</p>`;
+  const vizWide = (step, title, body, cap) =>
+    `<div class="viz-step">${step}</div><h3 style="margin:0 0 .6rem">${title}</h3>${body}<p class="viz-cap">${cap}</p>`;
+
+  let condTimer = null;
+  const clearCondTimer = () => { clearInterval(condTimer); condTimer = null; };
+
+  const VIZ = {
+    cond(el, n) {
+      clearCondTimer();
+      if (n < 1) {
+        const empty = parse('#...#\n.....\n.....\n.....\n#...#');
+        const filled = parse('#.###\n.##.#\n##.##\n.#.#.\n.##.#');
+        const sqE = findSquares(empty, false);
+        const sqF = findSquares(filled, false);
+        el.innerHTML = vizWide('Пункт 1', 'Рахуються лише кути',
+          `<div class="viz-row">
+            <div><div class="map">${mapSVG(empty, { squares: sqE, sel: 0 })}</div><p class="lbl">порожня середина · <b>${sqE.length}</b></p></div>
+            <div><div class="map">${mapSVG(filled, { squares: sqF, sel: 0 })}</div><p class="lbl">дерева всередині · теж <b>${sqF.length}</b></p></div>
+          </div>`,
+          'Обидві карти містять один вирівняний квадрат. У другій всередині й на межі багато зайвих дерев — на результат це не впливає.');
+        return;
+      }
+      if (n === 1) {
+        const g = parse('#.#.#\n.....\n#.#.#\n.....\n#.#.#');
+        const sq = findSquares(g, false);
+        const small = sq.filter(q => Math.abs(q[1].x - q[0].x) === 2);
+        const big = sq.find(q => Math.abs(q[1].x - q[0].x) === 4);
+        el.innerHTML = vizWide('Пункт 2', 'Квадрати ділять дерева між собою',
+          `<div class="viz-row">
+            <div><div class="map">${mapSVG(g, { squares: small })}</div><p class="lbl">чотири маленькі</p></div>
+            <div><div class="map">${mapSVG(g, { squares: big ? [big] : [] })}</div><p class="lbl">один великий</p></div>
+            <div><div class="map">${mapSVG(g, { squares: sq })}</div><p class="lbl">усі <b>${sq.length}</b> разом</p></div>
+          </div>`,
+          'Чотири маленькі квадрати й один великий. Центральне дерево входить у всі пʼять.');
+        return;
+      }
+      {
+        const g = parse(Array(5).fill('#####').join('\n'));
+        const sq = findSquares(g, false);
+        const bySize = {};
+        sq.forEach(q => {
+          const s = Math.abs(q[1].x - q[0].x);
+          (bySize[s] ||= []).push(q);
+        });
+        const sizes = Object.keys(bySize).map(Number).sort((a, b) => a - b);
+        el.innerHTML = vizWide('Пункт 3', `Суцільний ліс 5×5 → ${sq.length} квадратів`,
+          `<div class="viz-row">
+            ${sizes.map(s => `<div><div class="map">${mapSVG(g, { squares: bySize[s] })}</div>
+              <p class="lbl">сторона <b>${s}</b>: ${bySize[s].length} = (${5 - s})²</p></div>`).join('')}
+          </div>`,
+          'Квадратів зі стороною s у лісі n×n рівно (n − s)². Для n = 5: 16 + 9 + 4 + 1 = 30.');
+      }
+    },
+    idea(el, n) {
+      clearCondTimer();
+      const { g, a, b, c, d } = IDEA;
+      const base = ({ label, ring }) => ring(a, ARROW[0]) + ring(b, ARROW[0]) + label(a, 'a', ARROW[0]) + label(b, 'b', ARROW[0]);
+      if (n <= 1) {
+        el.innerHTML = vizView('Крок 1', 'Два дерева — кандидати на сусідні кути',
+          mapSVG(g, { extra: base }),
+          `a = ${fmt(a)}, b = ${fmt(b)}. Координати (x, y) = (стовпчик, рядок).`);
+      } else if (n === 2) {
+        el.innerHTML = vizView('Крок 2', 'Вектор сторони v = b − a',
+          mapSVG(g, { extra: o => o.arrow(a, b, 0) + base(o) }),
+          `v = ${fmt(b)} − ${fmt(a)} = <span class="mono" style="color:${ARROW[0]}">(3, −2)</span>: на 3 праворуч і на 2 вгору.`);
+      } else if (n === 3) {
+        el.innerHTML = vizView('Крок 3', 'Повертаємо на 90°',
+          mapSVG(g, { extra: o => o.arrow(a, b, 0) + o.arrow(b, c, 1) + base(o) }),
+          `rot(3, −2) = (−(−2), 3) = <span class="mono" style="color:${ARROW[1]}">(2, 3)</span>. Перпендикулярний: 3·2 + (−2)·3 = 0, і тієї ж довжини.`);
+      } else if (n === 4) {
+        el.innerHTML = vizView('Крок 4', 'c = b + rot(v)',
+          mapSVG(g, { extra: o => o.arrow(a, b, 0) + o.arrow(b, c, 1) + base(o) + o.ring(c, ARROW[1]) + o.label(c, 'c', ARROW[1]) }),
+          `c = ${fmt(b)} + (2, 3) = ${fmt(c)}. Там дерево ✓`);
+      } else {
+        el.innerHTML = vizView('Крок 5', 'd = a + rot(v) = a − b + c',
+          mapSVG(g, { extra: o => o.poly([a, b, c, d], '#4ade80') + o.arrow(a, b, 0) + o.arrow(b, c, 1) + o.arrow(c, d, 2) + o.arrow(d, a, 3) + base(o) + o.ring(c, ARROW[1]) + o.label(c, 'c', ARROW[1]) + o.ring(d, ARROW[2]) + o.label(d, 'd', ARROW[2]) }),
+          `d = ${fmt(a)} − ${fmt(b)} + ${fmt(c)} = ${fmt(d)}. Дерево ✓, тож це квадрат, повернутий під кутом. У частині 1 такий не рахується, бо v не горизонтальний.`);
+      }
+    },
+  };
+  function updateViz(slide) {
+    const el = $('.viz', slide);
+    if (!el) return;
+    const n = frags(slide).filter(f => f.classList.contains('shown')).length;
+    VIZ[el.dataset.viz](el, n);
+  }
+
+  // ---------- navigation ----------
+  const slides = $$('.slide');
+  let cur = 0;
+  const frags = s => $$('.frag', s);
+  function show(i, revealAll = false) {
+    cur = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach((s, j) => s.classList.toggle('active', j === cur));
+    frags(slides[cur]).forEach(f => f.classList.toggle('shown', revealAll));
+    $('#counter').textContent = `${cur + 1} / ${slides.length}`;
+    $('#progress-bar').style.width = `${(cur + 1) / slides.length * 100}%`;
+    history.replaceState(null, '', `#${cur + 1}`);
+    slides[cur].scrollTop = 0;
+    fitCode(slides[cur]);
+    clearCondTimer();
+    updateViz(slides[cur]);
+  }
+  function fitCode(slide) {
+    $$('pre.code', slide).forEach(pre => {
+      pre.style.fontSize = '';
+      let size = parseFloat(getComputedStyle(pre).fontSize);
+      while (pre.scrollWidth > pre.clientWidth && size > 9) {
+        size -= 0.5;
+        pre.style.fontSize = `${size}px`;
+      }
+    });
+  }
+  window.addEventListener('resize', () => fitCode(slides[cur]));
+  function next() {
+    const hidden = frags(slides[cur]).find(f => !f.classList.contains('shown'));
+    if (hidden) { hidden.classList.add('shown'); updateViz(slides[cur]); }
+    else if (cur < slides.length - 1) show(cur + 1);
+  }
+  function prev() {
+    const shown = frags(slides[cur]).filter(f => f.classList.contains('shown'));
+    if (shown.length) { shown[shown.length - 1].classList.remove('shown'); updateViz(slides[cur]); }
+    else if (cur > 0) show(cur - 1, true);
+  }
+  document.addEventListener('keydown', e => {
+    if (e.target.matches('input, textarea, select')) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); next(); }
+    else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); prev(); }
+    else if (e.key === 'Home') show(0);
+    else if (e.key === 'End') show(slides.length - 1, true);
+  });
+  $('#nav-next').addEventListener('click', next);
+  $('#nav-prev').addEventListener('click', prev);
+  const fromHash = parseInt(location.hash.slice(1), 10);
+  show(Number.isFinite(fromHash) ? fromHash - 1 : 0);
+})();
+</script>
+</body>
+</html>
