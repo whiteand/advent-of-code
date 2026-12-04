@@ -18,3 +18,45 @@ Timer precision: 41 ns
 y26d04    fastest       │ slowest       │ median        │ mean          │ samples │ iters
 ├─ part1  161.7 µs      │ 229.1 µs      │ 164.3 µs      │ 167.1 µs      │ 100     │ 100
 ╰─ part2  161.5 µs      │ 302.6 µs      │ 169.7 µs      │ 173.4 µs      │ 100     │ 100
+
+After extraction of the calculator
+
+Timer precision: 41 ns
+y26d04    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  162.2 µs      │ 232.4 µs      │ 173.2 µs      │ 177.4 µs      │ 100     │ 100
+╰─ part2  162.1 µs      │ 212.3 µs      │ 165.2 µs      │ 169.8 µs      │ 100     │ 100
+
+With Array instead of Vec
+
+Timer precision: 41 ns
+y26d04    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  134.9 µs      │ 198.9 µs      │ 140.9 µs      │ 143.7 µs      │ 100     │ 100
+╰─ part2  94.45 µs      │ 129.2 µs      │ 95.64 µs      │ 99.26 µs      │ 100     │ 100
+
+Without allocations:
+
+Timer precision: 41 ns
+y26d04    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  133.4 µs      │ 193.7 µs      │ 146 µs        │ 147.2 µs      │ 100     │ 100
+╰─ part2  88.74 µs      │ 127.2 µs      │ 91.08 µs      │ 93.06 µs      │ 100     │ 100
+
+After shortcut:
+
+Timer precision: 41 ns
+y26d04    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  137.9 µs      │ 332.1 µs      │ 144.1 µs      │ 147.7 µs      │ 100     │ 100
+╰─ part2  91.66 µs      │ 130.7 µs      │ 95.41 µs      │ 97.6 µs       │ 100     │ 100
+
+After iteration:
+
+Timer precision: 41 ns
+y26d04    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  110.1 µs      │ 164 µs        │ 120.5 µs      │ 121.7 µs      │ 100     │ 100
+╰─ part2  126 µs        │ 192.2 µs      │ 133.8 µs      │ 137.4 µs      │ 100     │ 100
+
+After inlining iterators:
+
+Timer precision: 41 ns
+y26d04    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  111.6 µs      │ 202 µs        │ 114.6 µs      │ 117.6 µs      │ 100     │ 100
+╰─ part2  76.62 µs      │ 157 µs        │ 78.72 µs      │ 83.35 µs      │ 100     │ 100

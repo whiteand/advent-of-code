@@ -2,28 +2,42 @@ use itertools::Itertools;
 
 #[tracing::instrument(skip(file_content))]
 pub fn part1(file_content: &str) -> usize {
-    let mut res: Vec<u8> = Vec::with_capacity(file_content.len());
     file_content
         .trim()
         .lines()
-        .map(|barcode| get_minimal_program_length(&mut res, &barcode.as_bytes()))
+        .map(|barcode| get_min_program_length(&barcode.as_bytes()))
         .sum()
 }
 
-fn get_minimal_program_length(res: &mut Vec<u8>, barcode: &[u8]) -> usize {
+#[tracing::instrument(skip(file_content))]
+pub fn part2(file_content: &str) -> usize {
+    let mut combined = [0u8; 24000];
+    let mut dst = 0;
+    for c in file_content
+        .as_bytes()
+        .iter()
+        .copied()
+        .filter(|x| !x.is_ascii_whitespace())
+    {
+        combined[dst] = c;
+        dst += 1;
+    }
+
+    get_min_program_length(&combined[..dst])
+}
+
+fn get_min_program_length(barcode: &[u8]) -> usize {
     'next_len: for len in 1..=barcode.len() {
-        res.clear();
-        res.extend_from_slice(&barcode[0..len]);
-        for j in 1.. {
-            let offset = j * len;
-            if offset >= barcode.len() {
-                break;
-            }
-            if !adjust(
-                res.as_mut_slice(),
-                &barcode[j * len..(j * len + len).min(barcode.len())],
-            ) {
-                continue 'next_len;
+        for mut pos in 0..len {
+            let mut code = barcode[pos];
+
+            pos += len;
+            while pos < barcode.len() {
+                let Some(next) = resolve_char(code, barcode[pos]) else {
+                    continue 'next_len;
+                };
+                code = next;
+                pos += len;
             }
         }
         return len;
@@ -49,13 +63,6 @@ fn resolve_char(a: u8, b: u8) -> Option<u8> {
         return Some(a);
     }
     None
-}
-
-#[tracing::instrument(skip(file_content))]
-pub fn part2(file_content: &str) -> usize {
-    let mut scratch = Vec::with_capacity(file_content.len());
-    let joined = file_content.lines().map(|line| line.trim()).join("");
-    get_minimal_program_length(&mut scratch, joined.as_bytes())
 }
 
 #[cfg(test)]
