@@ -3675,6 +3675,7 @@ dependencies = [
  "itertools 0.15.0",
  "pathfinding",
  "rstest 0.28.0",
+ "rustc-hash",
  "tracing",
  "tracing-chrome",
  "tracing-subscriber",

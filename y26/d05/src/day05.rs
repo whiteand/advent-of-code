@@ -1,7 +1,7 @@
-use advent_utils::{
-    algo::CollectDecDigits,
-    winnow::{self, Parser},
-};
+use std::collections::VecDeque;
+
+use advent_utils::{algo::CollectDecDigits, winnow};
+use rustc_hash::FxHashSet;
 
 #[derive(Copy, PartialEq, Clone, Eq)]
 enum Button {
@@ -26,29 +26,31 @@ impl std::fmt::Debug for Button {
     }
 }
 
-fn parse_button(input: &mut &str) -> winnow::Result<Button> {
-    winnow::combinator::delimited(
-        '[',
-        winnow::combinator::alt((
-            winnow::combinator::separated_pair(
-                winnow::ascii::dec_uint,
-                "->",
-                winnow::ascii::dec_uint,
-            )
-            .map(|(a, b)| Button::Replace(a, b)),
-            winnow::ascii::dec_uint.map(Button::Append),
-            winnow::combinator::preceded('*', winnow::ascii::dec_uint.map(Button::Mul)),
-            winnow::combinator::preceded('/', winnow::ascii::dec_uint.map(Button::Div)),
-            "oct".map(|_| Button::Oct),
-            "bksp".map(|_| Button::Bksp),
-        )),
-        ']',
-    )
-    .parse_next(input)
-}
-
 fn parse_buttons(input: &mut &str) -> winnow::Result<Vec<Button>> {
-    winnow::combinator::separated(1.., parse_button, winnow::ascii::multispace1).parse_next(input)
+    use Button::*;
+    use winnow::Parser;
+    use winnow::ascii::{dec_uint, multispace1};
+    use winnow::combinator::{alt, delimited, preceded, separated, separated_pair};
+
+    let parse_replace = separated_pair(dec_uint, "->", dec_uint).map(|(a, b)| Replace(a, b));
+    let parse_append = dec_uint.map(Append);
+    let parse_mul = preceded('*', dec_uint.map(Mul));
+    let perse_div = preceded('/', dec_uint.map(Div));
+    let parse_oct = "oct".map(|_| Oct);
+    let parse_bksp = "bksp".map(|_| Bksp);
+
+    let parse_button_content = alt((
+        parse_replace,
+        parse_append,
+        parse_mul,
+        perse_div,
+        parse_oct,
+        parse_bksp,
+    ));
+
+    let parse_button = delimited('[', parse_button_content, ']');
+
+    separated(1.., parse_button, multispace1).parse_next(input)
 }
 
 fn apply(btn: Button, mut value: usize) -> usize {
@@ -95,59 +97,51 @@ fn apply_limited(btn: Button, value: usize) -> usize {
 #[tracing::instrument(skip(file_content))]
 pub fn part1(mut file_content: &str) -> usize {
     let buttons = parse_buttons(&mut file_content).unwrap();
-    pathfinding::directed::dijkstra::dijkstra_reach(&0usize, |&a| {
-        let mut res = Vec::<(usize, usize)>::new();
-        for button in &buttons {
-            res.push((apply(*button, a), 1));
+    let mut visited: FxHashSet<usize> = FxHashSet::default();
+    let mut to_visit = VecDeque::with_capacity(32768);
+    to_visit.push_back((0usize, 0));
+    let mut sum = 0;
+    while let Some((v, made_steps)) = to_visit.pop_front() {
+        if visited.contains(&v) {
+            continue;
         }
-        res
-    })
-    .take_while(|x| x.total_cost <= 3)
-    .map(|x| x.node)
-    .sum()
+        visited.insert(v);
+        sum += v;
+        if made_steps >= 3 {
+            continue;
+        }
+        for &btn in &buttons {
+            let new_value = apply_limited(btn, v);
+            to_visit.push_back((new_value, made_steps + 1));
+        }
+    }
+    sum
 }
 #[tracing::instrument(skip(file_content))]
 pub fn part2(mut file_content: &str) -> usize {
     let buttons = parse_buttons(&mut file_content).unwrap();
-    pathfinding::directed::dijkstra::dijkstra_reach(&0usize, |&a| {
-        let mut res = Vec::<(usize, usize)>::new();
-        for button in &buttons {
-            res.push((apply_limited(*button, a), 1));
+    let mut visited: FxHashSet<usize> = FxHashSet::default();
+    let mut to_visit = VecDeque::with_capacity(32768);
+    to_visit.push_back(0usize);
+    let mut sum = 0;
+    while let Some(v) = to_visit.pop_front() {
+        if visited.contains(&v) {
+            continue;
         }
-        res
-    })
-    .map(|x| x.node)
-    .sum()
+        visited.insert(v);
+        sum += v;
+        to_visit.extend(buttons.iter().copied().map(|btn| apply_limited(btn, v)));
+    }
+    sum
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::day05::{apply, parse_button};
 
     use super::{part1, part2};
     use rstest::rstest;
     const EXAMPLE: &str = include_str!("../example.txt");
     const ACTUAL: &str = include_str!("../input.txt");
-
-    #[rstest]
-    #[case("[3]", 0, 3)]
-    #[case("[3]", 3, 33)]
-    #[case("[*11]", 0, 0)]
-    #[case("[*11]", 123, 1353)]
-    #[case("[/7]", 118, 16)]
-    #[case("[/7]", 16, 2)]
-    #[case("[1->8]", 101, 808)]
-    #[case("[0->8]", 0, 8)]
-    #[case("[oct]", 123, 173)]
-    #[case("[oct]", 173, 255)]
-    #[case("[bksp]", 26, 2)]
-    #[case("[bksp]", 2, 0)]
-    fn test_buttons(#[case] mut button_str: &str, #[case] input: usize, #[case] expected: usize) {
-        // println!("{button_str} {input}");
-        let button = parse_button(&mut button_str).unwrap();
-        let value = apply(button, input);
-        assert_eq!(value, expected);
-    }
 
     #[rstest]
     #[case::example(EXAMPLE, "4268")]
@@ -161,9 +155,8 @@ mod tests {
         assert_eq!(format!("{}", part1(input)), expected);
     }
     #[rstest]
-    #[case::example(EXAMPLE, "0")]
-    // #[case::actual(ACTUAL, "0")]
-    #[ignore]
+    #[case::example(EXAMPLE, "35332647")]
+    #[case::actual(ACTUAL, "40914088")]
     fn test_part2(#[case] input: &str, #[case] expected: &str) {
         let _guard = tracing::subscriber::set_default(
             tracing_subscriber::FmtSubscriber::builder()

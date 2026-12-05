@@ -1,0 +1,28 @@
+Initial:
+
+Timer precision: 41 ns
+y26d05    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  30.16 µs      │ 85.16 µs      │ 30.6 µs       │ 32.16 µs      │ 100     │ 100
+╰─ part2  2.597 ms      │ 3.089 ms      │ 2.646 ms      │ 2.71 ms       │ 100     │ 100
+
+With custom bfs and fxhashset
+
+Timer precision: 41 ns
+y26d05    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  30.08 µs      │ 90.49 µs      │ 30.49 µs      │ 32.24 µs      │ 100     │ 100
+╰─ part2  1.374 ms      │ 1.608 ms      │ 1.42 ms       │ 1.432 ms      │ 100     │ 100
+
+After rewriting part 1 with custom bfs
+
+Timer precision: 41 ns
+y26d05    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  4.041 µs      │ 26.12 µs      │ 4.29 µs       │ 4.896 µs      │ 100     │ 100
+╰─ part2  1.378 ms      │ 1.59 ms       │ 1.443 ms      │ 1.446 ms      │ 100     │ 100
+
+
+After .extend usage:
+
+Timer precision: 41 ns
+y26d05    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  4.332 µs      │ 30.33 µs      │ 4.54 µs       │ 5.249 µs      │ 100     │ 100
+╰─ part2  1.301 ms      │ 1.513 ms      │ 1.32 ms       │ 1.345 ms      │ 100     │ 100
