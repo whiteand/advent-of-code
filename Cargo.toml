@@ -151,6 +151,7 @@ members = [
     "y26/d02",
     "y26/d03",
     "y26/d04",
+    "y26/d05",
 ]
 
 [workspace.dependencies]
