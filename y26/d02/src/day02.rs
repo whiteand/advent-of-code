@@ -15,7 +15,7 @@ fn parse_instructions(file_content: &str) -> impl Iterator<Item = Color> {
     file_content
         .trim()
         .as_bytes()
-        .into_iter()
+        .iter()
         .copied()
         .map(|b| Color::try_from(b).unwrap())
 }
@@ -44,19 +44,6 @@ enum Color {
     Green,
     Blue,
     Violet,
-}
-
-impl Color {
-    fn all() -> [Self; 6] {
-        [
-            Self::Red,
-            Self::Orange,
-            Self::Yellow,
-            Self::Green,
-            Self::Blue,
-            Self::Violet,
-        ]
-    }
 }
 
 fn get_steps(instructions_with_repeats: impl Iterator<Item = (Color, usize)>) -> usize {

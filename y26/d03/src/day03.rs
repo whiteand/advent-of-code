@@ -10,12 +10,12 @@ pub fn part2(file_content: &str) -> usize {
     count_squares(file_content, |_, _| true)
 }
 
-pub fn count_squares<'a>(input: &str, pred: impl Fn(IVec2, IVec2) -> bool) -> usize {
+pub fn count_squares(input: &str, pred: impl Fn(IVec2, IVec2) -> bool) -> usize {
     let grid = advent_utils::parse::ascii_grid(input);
 
     let trees = grid
         .entries_copy()
-        .flat_map(|(p, v)| (v == b'#').then(|| p))
+        .flat_map(|(p, v)| (v == b'#').then_some(p))
         .collect::<Vec<_>>();
 
     trees

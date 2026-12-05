@@ -5,7 +5,7 @@ pub fn part1(file_content: &str) -> usize {
     file_content
         .trim()
         .lines()
-        .map(|barcode| get_min_program_length(&barcode.as_bytes()))
+        .map(|barcode| get_min_program_length(barcode.as_bytes()))
         .sum()
 }
 

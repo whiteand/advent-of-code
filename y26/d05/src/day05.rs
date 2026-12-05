@@ -36,9 +36,9 @@ fn parse_button(input: &mut &str) -> winnow::Result<Button> {
                 winnow::ascii::dec_uint,
             )
             .map(|(a, b)| Button::Replace(a, b)),
-            winnow::ascii::dec_uint.map(|d| Button::Append(d)),
-            winnow::combinator::preceded('*', winnow::ascii::dec_uint.map(|d| Button::Mul(d))),
-            winnow::combinator::preceded('/', winnow::ascii::dec_uint.map(|d| Button::Div(d))),
+            winnow::ascii::dec_uint.map(Button::Append),
+            winnow::combinator::preceded('*', winnow::ascii::dec_uint.map(Button::Mul)),
+            winnow::combinator::preceded('/', winnow::ascii::dec_uint.map(Button::Div)),
             "oct".map(|_| Button::Oct),
             "bksp".map(|_| Button::Bksp),
         )),
@@ -77,7 +77,7 @@ fn apply(btn: Button, mut value: usize) -> usize {
             let mut res: Vec<u8> = Vec::new();
             while value > 0 {
                 let d = (value % 8) as u8;
-                value = value / 8;
+                value /= 8;
                 res.push(d);
             }
             res.reverse();
