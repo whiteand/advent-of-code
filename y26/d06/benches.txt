@@ -24,3 +24,10 @@ Timer precision: 41 ns
 y26d06    fastest       │ slowest       │ median        │ mean          │ samples │ iters
 ├─ part1  524.8 µs      │ 761.7 µs      │ 550.7 µs      │ 561.1 µs      │ 100     │ 100
 ╰─ part2  533.3 µs      │ 660.5 µs      │ 554.1 µs      │ 559.4 µs      │ 100     │ 100
+
+After removing unnecessary rat conversions
+
+Timer precision: 41 ns
+y26d06    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  520.8 µs      │ 703.9 µs      │ 548.6 µs      │ 553.1 µs      │ 100     │ 100
+╰─ part2  530.3 µs      │ 765.3 µs      │ 554.2 µs      │ 560.5 µs      │ 100     │ 100

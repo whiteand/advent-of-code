@@ -158,14 +158,17 @@ pub fn part2(file_content: &str, known_ids: [(usize, IVec2); 3], expected_id: us
         [e1.x, e2.x, e3.x].map(Rat::from),
     )
     .unwrap();
+
     let [ykx, yky, yb] = solve_system(
         [[p1.x, p1.y, 1], [p2.x, p2.y, 1], [p3.x, p3.y, 1]].map(|x| x.map(Rat::from)),
         [e1.y, e2.y, e3.y].map(Rat::from),
     )
     .unwrap();
 
-    let x = Rat::from(grid_coords.x) * xkx + Rat::from(grid_coords.y) * xky + xb;
-    let y = Rat::from(grid_coords.x) * ykx + Rat::from(grid_coords.y) * yky + yb;
+    let [rat_x, rat_y] = grid_coords.to_array().map(Rat::from);
+
+    let x = rat_x * xkx + rat_y * xky + xb;
+    let y = rat_x * ykx + rat_y * yky + yb;
 
     (x, y)
 }
