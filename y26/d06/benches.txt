@@ -59,3 +59,10 @@ and then iterating on all values in bfs order starting from origin
 y26d06    fastest       │ slowest       │ median        │ mean          │ samples │ iters
 ├─ part1  375.8 µs      │ 595.9 µs      │ 391.9 µs      │ 402.3 µs      │ 100     │ 100
 ╰─ part2  373.2 µs      │ 470.2 µs      │ 393.3 µs      │ 398.3 µs      │ 100     │ 100
+
+After removing unnecessary work unrelated to the part:
+
+Timer precision: 41 ns
+y26d06    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  359.2 µs      │ 507.6 µs      │ 381.8 µs      │ 393.1 µs      │ 100     │ 100
+╰─ part2  404.4 µs      │ 587.3 µs      │ 432.6 µs      │ 440.2 µs      │ 100     │ 100

@@ -3,7 +3,7 @@ use itertools::Itertools;
 use petgraph::{Graph, Undirected, graph::NodeIndex, visit::EdgeRef};
 use std::collections::{HashMap, hash_map::Entry};
 
-use advent_utils::{glam::IVec2, grid::Grid, math::solve_system};
+use advent_utils::{glam::IVec2, math::solve_system};
 
 pub const PART2_KNOWN: [(usize, IVec2); 3] = [
     (1, IVec2::new(47, 30)),
@@ -13,9 +13,26 @@ pub const PART2_KNOWN: [(usize, IVec2); 3] = [
 
 #[tracing::instrument(skip(file_content))]
 pub fn part1(file_content: &str) -> usize {
-    let grid = parse_grid(file_content);
-    let middle = grid.size() / 2;
-    grid.get(middle).copied().flatten().unwrap()
+    let graph = parse_graph(file_content);
+
+    let resolved_positions = resolve_positions(&graph);
+
+    let middle = (resolved_positions
+        .values()
+        .copied()
+        .reduce(|a, b| a.max(b))
+        .unwrap()
+        + IVec2::splat(1))
+        / 2;
+
+    for (node_index, pos) in resolved_positions {
+        if pos == middle {
+            let light_id = graph.node_weight(node_index).copied().unwrap();
+            return light_id;
+        }
+    }
+
+    0
 }
 
 type LightGraph<N = usize> = Graph<N, (), Undirected, u32>;
@@ -178,41 +195,19 @@ fn resolve_positions(graph: &LightGraph) -> HashMap<NodeIndex, IVec2> {
     resolved_positions
 }
 
-fn parse_grid(file_content: &str) -> Grid<Option<usize>> {
+#[tracing::instrument(skip(file_content))]
+pub fn part2(file_content: &str, known_ids: [(usize, IVec2); 3], expected_id: usize) -> (Rat, Rat) {
     let graph = parse_graph(file_content);
 
     let resolved_positions = resolve_positions(&graph);
-
-    let mut grid = Grid::default();
-
-    grid.resize(
-        resolved_positions
-            .values()
-            .copied()
-            .reduce(|a, b| a.max(b))
-            .unwrap()
-            + IVec2::splat(1),
-        None,
-    );
-
-    for (v, k) in resolved_positions {
-        grid.set(k, Some(graph.node_weight(v).copied().unwrap()));
-    }
-
-    grid
-}
-
-#[tracing::instrument(skip(file_content))]
-pub fn part2(file_content: &str, known_ids: [(usize, IVec2); 3], expected_id: usize) -> (Rat, Rat) {
-    let grid = parse_grid(file_content);
+    let pos_by_id: HashMap<usize, IVec2> = resolved_positions
+        .into_iter()
+        .map(|(node_index, pos)| (graph.node_weight(node_index).copied().unwrap(), pos))
+        .collect::<HashMap<_, _>>();
 
     let [p1, p2, p3, grid_coords] = [known_ids[0].0, known_ids[1].0, known_ids[2].0, expected_id]
-        .map(|id| {
-            grid.entries_copy()
-                .find(|x| x.1 == Some(id))
-                .map(|(p, _)| p)
-                .unwrap()
-        });
+        .map(|id| pos_by_id.get(&id).copied().unwrap());
+
     let [e1, e2, e3] = known_ids.as_array::<3>().unwrap().map(|x| x.1);
 
     let [xkx, xky, xb] = solve_system(
