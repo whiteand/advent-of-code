@@ -1,48 +1,15 @@
 use advent_utils::math::Rat;
 use itertools::Itertools;
-use petgraph::{Graph, Undirected, visit::EdgeRef};
-use std::collections::HashMap;
+use petgraph::{Graph, Undirected, graph::NodeIndex, visit::EdgeRef};
+use std::collections::{HashMap, hash_map::Entry};
 
-use advent_utils::{glam::IVec2, grid::Grid, math::solve_system, winnow};
+use advent_utils::{glam::IVec2, grid::Grid, math::solve_system};
 
 pub const PART2_KNOWN: [(usize, IVec2); 3] = [
     (1, IVec2::new(47, 30)),
     (2, IVec2::new(29, 59)),
     (3, IVec2::new(56, 35)),
 ];
-
-struct Light {
-    id: usize,
-    connected_to: Vec<usize>,
-}
-
-impl std::fmt::Debug for Light {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "[{}:", self.id)?;
-        for (i, x) in self.connected_to.iter().copied().enumerate() {
-            if i > 0 {
-                write!(f, ",")?;
-            }
-            write!(f, "{}", x)?;
-        }
-        write!(f, "]")
-    }
-}
-
-fn parse_lights(mut file_content: &str) -> winnow::Result<Vec<Light>> {
-    use winnow::ascii::*;
-    use winnow::prelude::*;
-
-    let parse_connected_to =
-        winnow::combinator::separated(1.., winnow::ascii::dec_uint::<_, usize, _>, ',');
-    let parse_light =
-        winnow::combinator::separated_pair(winnow::ascii::dec_uint, '-', parse_connected_to)
-            .map(|(id, connected_to): (usize, Vec<_>)| Light { id, connected_to });
-
-    let mut parse_lights = winnow::combinator::separated(0.., parse_light, newline);
-
-    parse_lights.parse_next(&mut file_content)
-}
 
 #[tracing::instrument(skip(file_content))]
 pub fn part1(file_content: &str) -> usize {
@@ -52,26 +19,29 @@ pub fn part1(file_content: &str) -> usize {
 }
 
 fn parse_grid(file_content: &str) -> Grid<Option<usize>> {
-    let lights = parse_lights(file_content).unwrap();
-
     let mut graph: Graph<usize, (), Undirected, _> = petgraph::graph::Graph::new_undirected();
 
-    graph.reserve_edges(lights.len());
+    let mut light_id_to_node_id = HashMap::<usize, NodeIndex>::new();
 
-    let light_id_to_node_id = lights
-        .iter()
-        .flat_map(|x| std::iter::once(x.id).chain(x.connected_to.iter().copied()))
-        .unique()
-        .map(|id| (id, graph.add_node(id)))
-        .collect::<HashMap<_, _>>();
+    macro_rules! resolve_node_id {
+        ($light_id:expr) => {{
+            let x = $light_id;
+            match light_id_to_node_id.entry(x) {
+                Entry::Occupied(o) => *o.get(),
+                Entry::Vacant(v) => *v.insert(graph.add_node(x)),
+            }
+        }};
+    }
 
-    graph.reserve_edges(lights.iter().map(|x| x.connected_to.len()).sum::<usize>());
+    for line in file_content.lines() {
+        let mut nums_it = advent_utils::parse::nums::<usize>(line);
+        let light_id = nums_it.next().expect("expected light id");
 
-    for light in lights {
-        let src = light_id_to_node_id.get(&light.id).copied().unwrap();
-        for connected_id in &light.connected_to {
-            let dst = light_id_to_node_id.get(connected_id).copied().unwrap();
-            graph.add_edge(src, dst, ());
+        let light_node_id = resolve_node_id!(light_id);
+
+        for connected_light_id in nums_it {
+            let connected_light_node_id = resolve_node_id!(connected_light_id);
+            graph.add_edge(light_node_id, connected_light_node_id, ());
         }
     }
 
