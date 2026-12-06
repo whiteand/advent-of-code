@@ -46,13 +46,14 @@ fn parse_lights(mut file_content: &str) -> winnow::Result<Vec<Light>> {
 
 #[tracing::instrument(skip(file_content))]
 pub fn part1(file_content: &str) -> usize {
-    let lights = parse_lights(file_content).unwrap();
-    let grid = resolve_grid(&lights);
+    let grid = parse_grid(file_content);
     let middle = grid.size() / 2;
     grid.get(middle).copied().flatten().unwrap()
 }
 
-fn resolve_grid(lights: &[Light]) -> Grid<Option<usize>> {
+fn parse_grid(file_content: &str) -> Grid<Option<usize>> {
+    let lights = parse_lights(file_content).unwrap();
+
     let mut graph: Graph<usize, (), Undirected, _> = petgraph::graph::Graph::new_undirected();
 
     graph.reserve_edges(lights.len());
@@ -171,8 +172,7 @@ fn resolve_grid(lights: &[Light]) -> Grid<Option<usize>> {
 
 #[tracing::instrument(skip(file_content))]
 pub fn part2(file_content: &str, known_ids: [(usize, IVec2); 3], expected_id: usize) -> (Rat, Rat) {
-    let lights = parse_lights(file_content).unwrap();
-    let grid = resolve_grid(&lights);
+    let grid = parse_grid(file_content);
 
     let [p1, p2, p3, relative_position_of_expected_id] =
         [known_ids[0].0, known_ids[1].0, known_ids[2].0, expected_id].map(|id| {
