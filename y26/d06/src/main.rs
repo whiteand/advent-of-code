@@ -33,14 +33,14 @@ fn main() {
 
     let mut instant = std::time::Instant::now();
 
-    let result = part1(&input);
+    let result = part1(input);
     println!("Part 1: {}", result);
     println!("Time: {:?}", instant.elapsed());
 
     println!();
 
     instant = std::time::Instant::now();
-    let (x, y) = part2(&input, known, expected_id);
+    let (x, y) = part2(input, known, expected_id);
     println!("Part 2: {x:?},{y:?}");
     println!("Time: {:?}", instant.elapsed());
 }

@@ -123,7 +123,17 @@ fn resolve_positions(graph: &LightGraph) -> HashMap<NodeIndex, IVec2> {
         let mut corner_a_neighbours_it = graph.edges(corner_a).map(|e| e.target());
         let x = safe_unwrap!(corner_a_neighbours_it.next());
         let Some(y) = corner_a_neighbours_it.next() else {
-            todo!();
+            resolved_positions.insert(x, IVec2::X);
+            // Only a single line starting from origin goes horizontally;
+            resolve_edge(
+                graph,
+                corner_a,
+                x,
+                IVec2::X,
+                IVec2::X,
+                &mut resolved_positions,
+            );
+            return resolved_positions;
         };
         assert_eq!(corner_a_neighbours_it.next(), None);
 
@@ -243,7 +253,7 @@ mod tests {
                 .finish(),
         );
         let (_, _, input) = parse_prolog(input);
-        assert_eq!(format!("{}", part1(&input)), expected);
+        assert_eq!(format!("{}", part1(input)), expected);
     }
     #[rstest]
     #[case::example(EXAMPLE, "12,22")]
@@ -255,7 +265,7 @@ mod tests {
                 .finish(),
         );
         let (known, expected_id, input) = parse_prolog(input);
-        let (x, y) = part2(&input, known, expected_id);
+        let (x, y) = part2(input, known, expected_id);
         assert_eq!(format!("{x:?},{y:?}"), expected);
     }
 }
