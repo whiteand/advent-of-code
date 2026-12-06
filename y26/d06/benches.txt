@@ -52,3 +52,10 @@ Timer precision: 41 ns
 y26d06    fastest       │ slowest       │ median        │ mean          │ samples │ iters
 ├─ part1  518 µs        │ 732.3 µs      │ 546.7 µs      │ 553.9 µs      │ 100     │ 100
 ╰─ part2  513.5 µs      │ 726.7 µs      │ 556.7 µs      │ 561.7 µs      │ 100     │ 100
+
+After rewriting the grid resolution to first resolve fully x-axis, then y-axis,
+and then iterating on all values in bfs order starting from origin
+
+y26d06    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  375.8 µs      │ 595.9 µs      │ 391.9 µs      │ 402.3 µs      │ 100     │ 100
+╰─ part2  373.2 µs      │ 470.2 µs      │ 393.3 µs      │ 398.3 µs      │ 100     │ 100

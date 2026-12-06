@@ -50,6 +50,49 @@ fn parse_graph(file_content: &str) -> LightGraph {
     graph
 }
 
+fn resolve_edge(
+    graph: &LightGraph,
+    origin: NodeIndex,
+    unit: NodeIndex,
+    unit_pos: IVec2,
+    increment: IVec2,
+    resolved_positions: &mut HashMap<NodeIndex, IVec2>,
+) {
+    let mut prev = origin;
+    let mut current = unit;
+    let mut current_pos = unit_pos;
+    loop {
+        let (next_neighbour, edges) = graph
+            .edges(current)
+            .map(|x| x.target())
+            .flat_map(|x| {
+                if x == prev {
+                    return None;
+                }
+                let edges = graph.edges(x).count();
+                (edges <= 3).then_some((x, edges))
+            })
+            .collect_array::<1>()
+            .map(|x| x[0])
+            .unwrap();
+
+        let next_neighbour_pos = current_pos + increment;
+
+        debug_assert!(!resolved_positions.contains_key(&next_neighbour));
+
+        resolved_positions.insert(next_neighbour, next_neighbour_pos);
+
+        prev = current;
+        current = next_neighbour;
+        current_pos = next_neighbour_pos;
+
+        // reached corner
+        if edges == 2 {
+            break;
+        }
+    }
+}
+
 fn resolve_positions(graph: &LightGraph) -> HashMap<NodeIndex, IVec2> {
     let mut resolved_positions = HashMap::with_capacity(graph.node_count());
 
@@ -74,12 +117,11 @@ fn resolve_positions(graph: &LightGraph) -> HashMap<NodeIndex, IVec2> {
             .find(|node_index| get_edges_count!(*node_index) <= 2)
     );
 
+    resolved_positions.insert(corner_a, IVec2::ZERO);
+
     let (x, y) = {
         let mut corner_a_neighbours_it = graph.edges(corner_a).map(|e| e.target());
-        let Some(x) = corner_a_neighbours_it.next() else {
-            resolved_positions.insert(corner_a, IVec2::ZERO);
-            return resolved_positions;
-        };
+        let x = safe_unwrap!(corner_a_neighbours_it.next());
         let Some(y) = corner_a_neighbours_it.next() else {
             todo!();
         };
@@ -91,41 +133,36 @@ fn resolve_positions(graph: &LightGraph) -> HashMap<NodeIndex, IVec2> {
     resolved_positions.insert(x, IVec2::X);
     resolved_positions.insert(y, IVec2::Y);
 
-    let (corner_b, distance_from_a_to_b) = safe_unwrap!(
-        std::iter::successors(Some((corner_a, x, 1usize)), |(prev, current, distance)| {
-            graph
-                .edges(*current)
-                .map(|e| e.target())
-                .filter(|target| prev != target && get_edges_count!(*target) <= 3)
-                .collect_array::<1>()
-                .map(|[a]| (*current, a, distance + 1))
-        },)
-        .map(|(_, current, distance)| (current, distance))
-        .take_while_inclusive(|(current, _)| get_edges_count!(*current) >= 3)
-        .last()
+    resolve_edge(
+        graph,
+        corner_a,
+        x,
+        IVec2::X,
+        IVec2::X,
+        &mut resolved_positions,
     );
 
-    let [distance_to_a, distance_to_b] = [corner_a, corner_b].map(|corner| {
-        pathfinding::prelude::dijkstra_reach(&corner, |id| {
-            graph.edges(*id).map(|e| (e.target(), 1))
-        })
-        .map(|x| (x.node, x.total_cost))
-        .collect::<HashMap<_, _>>()
-    });
+    resolve_edge(
+        graph,
+        corner_a,
+        y,
+        IVec2::Y,
+        IVec2::Y,
+        &mut resolved_positions,
+    );
 
-    for p in graph.node_indices() {
-        let Some(x_plus_y) = distance_to_a.get(&p).copied() else {
+    for x in pathfinding::prelude::bfs_reach(corner_a, |id| graph.edges(*id).map(|e| e.target())) {
+        if resolved_positions.contains_key(&x) {
             continue;
-        };
-
-        let Some(distance_from_a_to_be_minus_x_plus_y) = distance_to_b.get(&p).copied() else {
-            continue;
-        };
-
-        let y = (x_plus_y + distance_from_a_to_be_minus_x_plus_y - distance_from_a_to_b) / 2;
-        let x = x_plus_y - y;
-        let pos = IVec2::new(x as i32, y as i32);
-        resolved_positions.insert(p, pos);
+        }
+        let [dx, dy] = graph
+            .neighbors_undirected(x)
+            .flat_map(|x| resolved_positions.get(&x).copied())
+            .collect_array::<2>()
+            .unwrap();
+        let prev = dx.min(dy);
+        let resolved = prev + IVec2::splat(1);
+        resolved_positions.insert(x, resolved);
     }
 
     resolved_positions
@@ -166,7 +203,7 @@ pub fn part2(file_content: &str, known_ids: [(usize, IVec2); 3], expected_id: us
                 .map(|(p, _)| p)
                 .unwrap()
         });
-    let [e1, e2, e3] = known_ids.map(|x| x.1);
+    let [e1, e2, e3] = known_ids.as_array::<3>().unwrap().map(|x| x.1);
 
     let [xkx, xky, xb] = solve_system(
         [[p1.x, p1.y, 1], [p2.x, p2.y, 1], [p3.x, p3.y, 1]].map(|x| x.map(Rat::from)),
@@ -190,10 +227,9 @@ pub fn part2(file_content: &str, known_ids: [(usize, IVec2); 3], expected_id: us
 
 #[cfg(test)]
 mod tests {
-    use crate::day06::PART2_KNOWN;
+    use crate::prolog::parse_prolog;
 
     use super::{part1, part2};
-    use advent_utils::glam::IVec2;
     use rstest::rstest;
     const EXAMPLE: &str = include_str!("../example.txt");
     const ACTUAL: &str = include_str!("../input.txt");
@@ -206,23 +242,20 @@ mod tests {
                 .without_time()
                 .finish(),
         );
-        assert_eq!(format!("{}", part1(input)), expected);
+        let (_, _, input) = parse_prolog(input);
+        assert_eq!(format!("{}", part1(&input)), expected);
     }
     #[rstest]
-    #[case::example(EXAMPLE, [(1, IVec2::new(11, 20)), (2, IVec2::new(10,  22)), (3, IVec2::new(12, 20))], 7, "12,22")]
-    #[case::actual(ACTUAL, PART2_KNOWN, 2026, "33,51")]
-    fn test_part2(
-        #[case] input: &str,
-        #[case] known_positions: [(usize, IVec2); 3],
-        #[case] expected_id: usize,
-        #[case] expected: &str,
-    ) {
+    #[case::example(EXAMPLE, "12,22")]
+    #[case::actual(ACTUAL, "33,51")]
+    fn test_part2(#[case] input: &str, #[case] expected: &str) {
         let _guard = tracing::subscriber::set_default(
             tracing_subscriber::FmtSubscriber::builder()
                 .without_time()
                 .finish(),
         );
-        let (x, y) = part2(input, known_positions, expected_id);
+        let (known, expected_id, input) = parse_prolog(input);
+        let (x, y) = part2(&input, known, expected_id);
         assert_eq!(format!("{x:?},{y:?}"), expected);
     }
 }

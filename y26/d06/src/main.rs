@@ -1,6 +1,6 @@
 use std::io::Read;
 use tracing_subscriber::layer::SubscriberExt;
-use y26d06::{day06::PART2_KNOWN, part1, part2};
+use y26d06::{part1, part2, prolog::parse_prolog};
 
 fn read_input() -> String {
     if let Some(x) = std::env::args().nth(1) {
@@ -29,6 +29,7 @@ fn main() {
     );
 
     let input = read_input();
+    let (known, expected_id, input) = parse_prolog(&input);
 
     let mut instant = std::time::Instant::now();
 
@@ -39,8 +40,7 @@ fn main() {
     println!();
 
     instant = std::time::Instant::now();
-
-    let (x, y) = part2(&input, PART2_KNOWN, 2026);
+    let (x, y) = part2(&input, known, expected_id);
     println!("Part 2: {x:?},{y:?}");
     println!("Time: {:?}", instant.elapsed());
 }

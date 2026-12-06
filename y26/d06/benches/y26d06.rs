@@ -1,5 +1,5 @@
 use divan::black_box;
-use y26d06::day06::PART2_KNOWN;
+use y26d06::prolog::parse_prolog;
 
 fn main() {
     divan::main();
@@ -7,13 +7,13 @@ fn main() {
 
 #[divan::bench]
 fn part1() {
-    let input = include_str!("../input.txt");
-    y26d06::part1(black_box(input));
+    let (_, _, input) = parse_prolog(include_str!("../input.txt"));
+    y26d06::part1(black_box(&input));
 }
 
 #[divan::bench]
 fn part2() {
-    let input = include_str!("../input.txt");
+    let (known, expected_id, input) = parse_prolog(include_str!("../input.txt"));
 
-    y26d06::part2(black_box(input), PART2_KNOWN, 2026);
+    y26d06::part2(black_box(&input), known, expected_id);
 }
