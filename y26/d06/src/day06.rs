@@ -18,10 +18,10 @@ pub fn part1(file_content: &str) -> usize {
     grid.get(middle).copied().flatten().unwrap()
 }
 
-fn parse_grid(file_content: &str) -> Grid<Option<usize>> {
-    let mut graph: Graph<usize, (), Undirected, _> = petgraph::graph::Graph::new_undirected();
+fn parse_graph(file_content: &str) -> Graph<usize, (), Undirected, u32> {
+    let mut graph = petgraph::graph::Graph::with_capacity(file_content.len(), file_content.len());
 
-    let mut light_id_to_node_id = HashMap::<usize, NodeIndex>::new();
+    let mut light_id_to_node_id = HashMap::<usize, NodeIndex>::with_capacity(file_content.len());
 
     macro_rules! resolve_node_id {
         ($light_id:expr) => {{
@@ -44,6 +44,12 @@ fn parse_grid(file_content: &str) -> Grid<Option<usize>> {
             graph.add_edge(light_node_id, connected_light_node_id, ());
         }
     }
+
+    graph
+}
+
+fn parse_grid(file_content: &str) -> Grid<Option<usize>> {
+    let graph = parse_graph(file_content);
 
     let mut grid = Grid::default();
 

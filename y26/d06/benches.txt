@@ -31,3 +31,10 @@ Timer precision: 41 ns
 y26d06    fastest       │ slowest       │ median        │ mean          │ samples │ iters
 ├─ part1  520.8 µs      │ 703.9 µs      │ 548.6 µs      │ 553.1 µs      │ 100     │ 100
 ╰─ part2  530.3 µs      │ 765.3 µs      │ 554.2 µs      │ 560.5 µs      │ 100     │ 100
+
+Extracted parse_graph and added with_capacity creation
+
+Timer precision: 41 ns
+y26d06    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  497.8 µs      │ 700 µs        │ 509.8 µs      │ 518.3 µs      │ 100     │ 100
+╰─ part2  488.7 µs      │ 633.5 µs      │ 509.2 µs      │ 514.3 µs      │ 100     │ 100
