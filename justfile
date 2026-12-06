@@ -14,7 +14,7 @@ amend:
     git add .; git commit --amend --no-edit; git push -f
 
 clippy:
-    cargo clippy --workspace --profile ci --locked --benches --tests --all-features --no-deps
+    cargo clippy --workspace --profile ci --locked --benches --tests --all-features --no-deps -- -D warnings
 
 clear: clear-trace
     rm -rf ./**/target
@@ -56,6 +56,15 @@ bench year day:
 
 bacon year day *PARAMS:
     bacon {{PARAMS}} -- -p y{{year}}d{{day}}
+
+bacon-run year day file *PARAMS:
+  @bacon -j run -- -p y{{year}}d{{day}} -- {{file}}  
+
+bacon-example year day *PARAMS:
+  @just bacon-run {{year}} {{day}} y{{year}}/d{{day}}/example.txt {{PARAMS}}
+  
+bacon-solve year day *PARAMS:
+  @just bacon-run {{year}} {{day}} y{{year}}/d{{day}}/input.txt {{PARAMS}}  
 
 
 t year day test:

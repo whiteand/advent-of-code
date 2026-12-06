@@ -2,6 +2,19 @@ use std::io::Read;
 use tracing_subscriber::layer::SubscriberExt;
 use y{{year}}d{{day}}::{part1, part2};
 
+
+fn read_input() -> String {
+    if let Some(x) = std::env::args().nth(1) {
+        let file_path = std::env::current_dir().unwrap().join(x);
+        std::fs::read_to_string(file_path).unwrap()
+    } else {
+        let mut input = String::new();
+        std::io::stdin().read_to_string(&mut input).unwrap();
+        input
+    }
+}
+
+
 fn main() {
     // let (chrome_layer, _guard) = tracing_chrome::ChromeLayerBuilder::new().build();
     // tracing_subscriber::util::SubscriberInitExt::init(
@@ -17,9 +30,8 @@ fn main() {
             .with(tracing_subscriber::EnvFilter::from_default_env()),
     );
     
-    // read stdin into a string
-    let mut input = String::new();
-    std::io::stdin().read_to_string(&mut input).unwrap();
+    // Read input either from file or stdin
+    let input = read_input();
 
     let mut instant = std::time::Instant::now();
 
