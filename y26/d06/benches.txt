@@ -66,3 +66,10 @@ Timer precision: 41 ns
 y26d06    fastest       │ slowest       │ median        │ mean          │ samples │ iters
 ├─ part1  359.2 µs      │ 507.6 µs      │ 381.8 µs      │ 393.1 µs      │ 100     │ 100
 ╰─ part2  404.4 µs      │ 587.3 µs      │ 432.6 µs      │ 440.2 µs      │ 100     │ 100
+
+After addition of fxhashmap
+
+Timer precision: 41 ns
+y26d06    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  250.7 µs      │ 407.6 µs      │ 259.3 µs      │ 266.5 µs      │ 100     │ 100
+╰─ part2  248.8 µs      │ 364.6 µs      │ 258.8 µs      │ 264.3 µs      │ 100     │ 100

@@ -1,7 +1,8 @@
 use advent_utils::math::Rat;
 use itertools::Itertools;
 use petgraph::{Graph, Undirected, graph::NodeIndex, visit::EdgeRef};
-use std::collections::{HashMap, hash_map::Entry};
+use rustc_hash::FxHashMap;
+use std::collections::hash_map::Entry;
 
 use advent_utils::{glam::IVec2, math::solve_system};
 
@@ -40,7 +41,7 @@ type LightGraph<N = usize> = Graph<N, (), Undirected, u32>;
 fn parse_graph(file_content: &str) -> LightGraph {
     let mut graph = petgraph::graph::Graph::with_capacity(file_content.len(), file_content.len());
 
-    let mut light_id_to_node_id = HashMap::<usize, NodeIndex>::with_capacity(file_content.len());
+    let mut light_id_to_node_id = FxHashMap::<usize, NodeIndex>::default();
 
     macro_rules! resolve_node_id {
         ($light_id:expr) => {{
@@ -73,7 +74,7 @@ fn resolve_edge(
     unit: NodeIndex,
     unit_pos: IVec2,
     increment: IVec2,
-    resolved_positions: &mut HashMap<NodeIndex, IVec2>,
+    resolved_positions: &mut FxHashMap<NodeIndex, IVec2>,
 ) {
     let mut prev = origin;
     let mut current = unit;
@@ -110,8 +111,8 @@ fn resolve_edge(
     }
 }
 
-fn resolve_positions(graph: &LightGraph) -> HashMap<NodeIndex, IVec2> {
-    let mut resolved_positions = HashMap::with_capacity(graph.node_count());
+fn resolve_positions(graph: &LightGraph) -> FxHashMap<NodeIndex, IVec2> {
+    let mut resolved_positions = FxHashMap::default();
 
     macro_rules! safe_unwrap {
         ($opt:expr) => {
@@ -200,10 +201,10 @@ pub fn part2(file_content: &str, known_ids: [(usize, IVec2); 3], expected_id: us
     let graph = parse_graph(file_content);
 
     let resolved_positions = resolve_positions(&graph);
-    let pos_by_id: HashMap<usize, IVec2> = resolved_positions
+    let pos_by_id: FxHashMap<usize, IVec2> = resolved_positions
         .into_iter()
         .map(|(node_index, pos)| (graph.node_weight(node_index).copied().unwrap(), pos))
-        .collect::<HashMap<_, _>>();
+        .collect();
 
     let [p1, p2, p3, grid_coords] = [known_ids[0].0, known_ids[1].0, known_ids[2].0, expected_id]
         .map(|id| pos_by_id.get(&id).copied().unwrap());

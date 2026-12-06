@@ -3690,6 +3690,7 @@ dependencies = [
  "pathfinding",
  "petgraph",
  "rstest 0.28.0",
+ "rustc-hash",
  "tracing",
  "tracing-chrome",
  "tracing-subscriber",

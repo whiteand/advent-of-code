@@ -14,6 +14,7 @@ tracing-subscriber = { workspace = true }
 tracing = { workspace = true }
 petgraph = { workspace = true }
 pathfinding = { workspace = true }
+rustc-hash = { workspace = true }
 
 [dev-dependencies]
 divan = { workspace = true }
