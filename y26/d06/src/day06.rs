@@ -6,12 +6,6 @@ use std::collections::hash_map::Entry;
 
 use advent_utils::{glam::IVec2, math::solve_system};
 
-pub const PART2_KNOWN: [(usize, IVec2); 3] = [
-    (1, IVec2::new(47, 30)),
-    (2, IVec2::new(29, 59)),
-    (3, IVec2::new(56, 35)),
-];
-
 #[tracing::instrument(skip(file_content))]
 pub fn part1(file_content: &str) -> usize {
     let graph = parse_graph(file_content);
