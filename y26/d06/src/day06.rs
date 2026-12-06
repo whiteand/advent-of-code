@@ -18,7 +18,9 @@ pub fn part1(file_content: &str) -> usize {
     grid.get(middle).copied().flatten().unwrap()
 }
 
-fn parse_graph(file_content: &str) -> Graph<usize, (), Undirected, u32> {
+type LightGraph<N = usize> = Graph<N, (), Undirected, u32>;
+
+fn parse_graph(file_content: &str) -> LightGraph {
     let mut graph = petgraph::graph::Graph::with_capacity(file_content.len(), file_content.len());
 
     let mut light_id_to_node_id = HashMap::<usize, NodeIndex>::with_capacity(file_content.len());
@@ -48,23 +50,15 @@ fn parse_graph(file_content: &str) -> Graph<usize, (), Undirected, u32> {
     graph
 }
 
-fn parse_grid(file_content: &str) -> Grid<Option<usize>> {
-    let graph = parse_graph(file_content);
-
-    let mut grid = Grid::default();
+fn resolve_positions(graph: &LightGraph) -> HashMap<NodeIndex, IVec2> {
+    let mut resolved_positions = HashMap::with_capacity(graph.node_count());
 
     macro_rules! safe_unwrap {
         ($opt:expr) => {
             match $opt {
                 Some(x) => x,
-                None => return grid,
+                None => return resolved_positions,
             }
-        };
-    }
-
-    macro_rules! get_light_id {
-        ($node_id:expr) => {
-            graph.node_weight($node_id).copied().unwrap()
         };
     }
 
@@ -80,25 +74,32 @@ fn parse_grid(file_content: &str) -> Grid<Option<usize>> {
             .find(|node_index| get_edges_count!(*node_index) <= 2)
     );
 
-    grid.resize(IVec2::splat(1), Some(get_light_id!(corner_a)));
+    let (x, y) = {
+        let mut corner_a_neighbours_it = graph.edges(corner_a).map(|e| e.target());
+        let Some(x) = corner_a_neighbours_it.next() else {
+            resolved_positions.insert(corner_a, IVec2::ZERO);
+            return resolved_positions;
+        };
+        let Some(y) = corner_a_neighbours_it.next() else {
+            todo!();
+        };
+        assert_eq!(corner_a_neighbours_it.next(), None);
 
-    let corner_a_neighbour = safe_unwrap!(graph.edges(corner_a).next()).target();
+        (x, y)
+    };
 
-    grid.resize(IVec2::new(2, 1), None);
-    grid.set(IVec2::X, Some(get_light_id!(corner_a_neighbour)));
+    resolved_positions.insert(x, IVec2::X);
+    resolved_positions.insert(y, IVec2::Y);
 
     let (corner_b, distance_from_a_to_b) = safe_unwrap!(
-        std::iter::successors(
-            Some((corner_a, corner_a_neighbour, 1usize)),
-            |(prev, current, distance)| {
-                graph
-                    .edges(*current)
-                    .map(|e| e.target())
-                    .filter(|target| prev != target && get_edges_count!(*target) <= 3)
-                    .collect_array::<1>()
-                    .map(|[a]| (*current, a, distance + 1))
-            },
-        )
+        std::iter::successors(Some((corner_a, x, 1usize)), |(prev, current, distance)| {
+            graph
+                .edges(*current)
+                .map(|e| e.target())
+                .filter(|target| prev != target && get_edges_count!(*target) <= 3)
+                .collect_array::<1>()
+                .map(|[a]| (*current, a, distance + 1))
+        },)
         .map(|(_, current, distance)| (current, distance))
         .take_while_inclusive(|(current, _)| get_edges_count!(*current) >= 3)
         .last()
@@ -112,8 +113,6 @@ fn parse_grid(file_content: &str) -> Grid<Option<usize>> {
         .collect::<HashMap<_, _>>()
     });
 
-    let mut resolved_positions = Vec::with_capacity(graph.node_count());
-
     for p in graph.node_indices() {
         let Some(x_plus_y) = distance_to_a.get(&p).copied() else {
             continue;
@@ -126,21 +125,31 @@ fn parse_grid(file_content: &str) -> Grid<Option<usize>> {
         let y = (x_plus_y + distance_from_a_to_be_minus_x_plus_y - distance_from_a_to_b) / 2;
         let x = x_plus_y - y;
         let pos = IVec2::new(x as i32, y as i32);
-        resolved_positions.push((pos, get_light_id!(p)))
+        resolved_positions.insert(p, pos);
     }
+
+    resolved_positions
+}
+
+fn parse_grid(file_content: &str) -> Grid<Option<usize>> {
+    let graph = parse_graph(file_content);
+
+    let resolved_positions = resolve_positions(&graph);
+
+    let mut grid = Grid::default();
 
     grid.resize(
         resolved_positions
-            .iter()
-            .map(|(pos, _)| *pos)
+            .values()
+            .copied()
             .reduce(|a, b| a.max(b))
             .unwrap()
             + IVec2::splat(1),
         None,
     );
 
-    for (k, v) in resolved_positions {
-        grid.set(k, Some(v));
+    for (v, k) in resolved_positions {
+        grid.set(k, Some(graph.node_weight(v).copied().unwrap()));
     }
 
     grid

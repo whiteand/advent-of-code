@@ -38,3 +38,17 @@ Timer precision: 41 ns
 y26d06    fastest       │ slowest       │ median        │ mean          │ samples │ iters
 ├─ part1  497.8 µs      │ 700 µs        │ 509.8 µs      │ 518.3 µs      │ 100     │ 100
 ╰─ part2  488.7 µs      │ 633.5 µs      │ 509.2 µs      │ 514.3 µs      │ 100     │ 100
+
+After extraction of parse resolved_values
+
+Timer precision: 41 ns
+y26d06    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  486.1 µs      │ 690 µs        │ 507.4 µs      │ 517.1 µs      │ 100     │ 100
+╰─ part2  487.9 µs      │ 644.9 µs      │ 517.5 µs      │ 523.4 µs      │ 100     │ 100
+
+After replacement with hashmap for resolve positions
+
+Timer precision: 41 ns
+y26d06    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  518 µs        │ 732.3 µs      │ 546.7 µs      │ 553.9 µs      │ 100     │ 100
+╰─ part2  513.5 µs      │ 726.7 µs      │ 556.7 µs      │ 561.7 µs      │ 100     │ 100
