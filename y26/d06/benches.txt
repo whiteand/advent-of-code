@@ -17,3 +17,10 @@ Timer precision: 41 ns
 y26d06    fastest       │ slowest       │ median        │ mean          │ samples │ iters
 ├─ part1  533.9 µs      │ 731.1 µs      │ 551.7 µs      │ 559.2 µs      │ 100     │ 100
 ╰─ part2  526.9 µs      │ 649.2 µs      │ 552.9 µs      │ 556.4 µs      │ 100     │ 100
+
+After making the system of equations smaller:
+
+Timer precision: 41 ns
+y26d06    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  524.8 µs      │ 761.7 µs      │ 550.7 µs      │ 561.1 µs      │ 100     │ 100
+╰─ part2  533.3 µs      │ 660.5 µs      │ 554.1 µs      │ 559.4 µs      │ 100     │ 100

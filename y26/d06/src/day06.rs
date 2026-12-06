@@ -144,8 +144,8 @@ fn parse_grid(file_content: &str) -> Grid<Option<usize>> {
 pub fn part2(file_content: &str, known_ids: [(usize, IVec2); 3], expected_id: usize) -> (Rat, Rat) {
     let grid = parse_grid(file_content);
 
-    let [p1, p2, p3, relative_position_of_expected_id] =
-        [known_ids[0].0, known_ids[1].0, known_ids[2].0, expected_id].map(|id| {
+    let [p1, p2, p3, grid_coords] = [known_ids[0].0, known_ids[1].0, known_ids[2].0, expected_id]
+        .map(|id| {
             grid.entries_copy()
                 .find(|x| x.1 == Some(id))
                 .map(|(p, _)| p)
@@ -153,26 +153,19 @@ pub fn part2(file_content: &str, known_ids: [(usize, IVec2); 3], expected_id: us
         });
     let [e1, e2, e3] = known_ids.map(|x| x.1);
 
-    let res = solve_system(
-        [
-            [p1.x, p1.y, 1, 0, 0, 0],
-            [p2.x, p2.y, 1, 0, 0, 0],
-            [p3.x, p3.y, 1, 0, 0, 0],
-            [0, 0, 0, p1.x, p1.y, 1],
-            [0, 0, 0, p2.x, p2.y, 1],
-            [0, 0, 0, p3.x, p3.y, 1],
-        ]
-        .map(|x| x.map(Rat::from)),
-        [e1.x, e2.x, e3.x, e1.y, e2.y, e3.y].map(Rat::from),
+    let [xkx, xky, xb] = solve_system(
+        [[p1.x, p1.y, 1], [p2.x, p2.y, 1], [p3.x, p3.y, 1]].map(|x| x.map(Rat::from)),
+        [e1.x, e2.x, e3.x].map(Rat::from),
+    )
+    .unwrap();
+    let [ykx, yky, yb] = solve_system(
+        [[p1.x, p1.y, 1], [p2.x, p2.y, 1], [p3.x, p3.y, 1]].map(|x| x.map(Rat::from)),
+        [e1.y, e2.y, e3.y].map(Rat::from),
     )
     .unwrap();
 
-    let x = Rat::from(relative_position_of_expected_id.x) * res[0]
-        + Rat::from(relative_position_of_expected_id.y) * res[1]
-        + res[2];
-    let y = Rat::from(relative_position_of_expected_id.x) * res[3]
-        + Rat::from(relative_position_of_expected_id.y) * res[4]
-        + res[5];
+    let x = Rat::from(grid_coords.x) * xkx + Rat::from(grid_coords.y) * xky + xb;
+    let y = Rat::from(grid_coords.x) * ykx + Rat::from(grid_coords.y) * yky + yb;
 
     (x, y)
 }
