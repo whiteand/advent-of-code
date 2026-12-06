@@ -3,3 +3,10 @@ Initial
 y26d06    fastest       │ slowest       │ median        │ mean          │ samples │ iters
 ├─ part1  740.4 µs      │ 922.2 µs      │ 782.8 µs      │ 790.5 µs      │ 100     │ 100
 ╰─ part2  751.8 µs      │ 999.3 µs      │ 792.3 µs      │ 798.4 µs      │ 100     │ 100
+
+After usage of petgraph
+
+Timer precision: 41 ns
+y26d06    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  784.3 µs      │ 998.2 µs      │ 805.6 µs      │ 812.4 µs      │ 100     │ 100
+╰─ part2  774.8 µs      │ 928 µs        │ 811.2 µs      │ 817.5 µs      │ 100     │ 100

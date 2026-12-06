@@ -1,5 +1,7 @@
 use advent_utils::math::Rat;
-use std::collections::{HashMap, VecDeque};
+use itertools::Itertools;
+use petgraph::{Graph, Undirected, visit::EdgeRef};
+use std::collections::HashMap;
 
 use advent_utils::{glam::IVec2, grid::Grid, math::solve_system, winnow};
 
@@ -27,126 +29,7 @@ impl std::fmt::Debug for Light {
     }
 }
 
-#[derive(Default)]
-struct Graph {
-    connected_to: HashMap<usize, Vec<usize>>,
-}
-
-impl Graph {
-    fn connect(&mut self, src: usize, dst: impl Iterator<Item = usize>) {
-        for d in dst {
-            self.add_link_to(src, d);
-            self.add_link_to(d, src);
-        }
-    }
-    fn add_link_to(&mut self, src: usize, dst: usize) {
-        let connected_to = self.connected_to.entry(src).or_default();
-        if !connected_to.contains(&dst) {
-            connected_to.push(dst);
-        }
-    }
-    fn edges(&self, src: usize) -> Option<&[usize]> {
-        match self.connected_to.get(&src) {
-            Some(x) => Some(x.as_slice()),
-            None => None,
-        }
-    }
-
-    fn get_distances_to(&self, corner: usize) -> HashMap<usize, usize> {
-        let mut res = HashMap::with_capacity(self.connected_to.len());
-
-        res.insert(corner, 0);
-
-        let mut to_visit = VecDeque::with_capacity(self.connected_to.len());
-
-        to_visit.extend(self.edges(corner).unwrap().iter().map(|x| (*x, 1)));
-
-        while let Some((p, distance)) = to_visit.pop_front() {
-            if res.contains_key(&p) {
-                continue;
-            }
-            res.insert(p, distance);
-            to_visit.extend(self.edges(p).unwrap().iter().map(|x| (*x, distance + 1)));
-        }
-
-        res
-    }
-
-    fn get_corners(&self) -> impl Iterator<Item = (usize, &[usize])> {
-        self.connected_to
-            .iter()
-            .map(|(node, edges)| (*node, edges.as_slice()))
-            .filter(|(_, edges)| edges.len() <= 2)
-    }
-
-    fn get_next_corner(&self, corner: usize) -> Option<(usize, usize)> {
-        let first = self.edges(corner).and_then(|x| x.first()).copied()?;
-
-        let mut last = corner;
-        let mut current = first;
-        let mut distance_to_current = 1;
-
-        loop {
-            let current_neighbours = self.edges(current).unwrap();
-            assert!(current_neighbours.len() <= 3);
-            let Some(next_step) = current_neighbours
-                .iter()
-                .copied()
-                .find(|x| self.edges(*x).unwrap().len() <= 3 && *x != last)
-            else {
-                return Some((current, distance_to_current));
-            };
-            last = current;
-            current = next_step;
-            distance_to_current += 1;
-
-            if self.edges(current).is_some_and(|x| x.len() == 2) {
-                return Some((current, distance_to_current));
-            }
-        }
-    }
-
-    fn resolve_grid(&self) -> Grid<Option<usize>> {
-        let mut positions: HashMap<usize, IVec2> = Default::default();
-        let Some(corner_a) = self.get_corners().map(|(node, _)| node).next() else {
-            return Grid::new(IVec2::ZERO, None);
-        };
-        positions.insert(corner_a, IVec2::ZERO);
-
-        let Some((corner_b, distance_from_a_to_b)) = self.get_next_corner(corner_a) else {
-            return Grid::from_iter(std::iter::once(std::iter::once(Some(corner_a))));
-        };
-
-        let [distance_to_a, distance_to_b] = [corner_a, corner_b].map(|c| self.get_distances_to(c));
-
-        for p in self.connected_to.keys().copied() {
-            let Some(x_plus_y) = distance_to_a.get(&p).copied() else {
-                continue;
-            };
-
-            let Some(distance_from_a_to_be_minus_x_plus_y) = distance_to_b.get(&p).copied() else {
-                continue;
-            };
-
-            let y = (x_plus_y + distance_from_a_to_be_minus_x_plus_y - distance_from_a_to_b) / 2;
-            let x = x_plus_y - y;
-
-            positions.insert(p, IVec2::new(x as i32, y as i32));
-        }
-
-        let size = positions.values().copied().reduce(|a, b| a.max(b)).unwrap() + IVec2::splat(1);
-
-        let mut grid = Grid::new(size, None);
-
-        for (id, v) in positions {
-            grid.set(v, Some(id));
-        }
-
-        grid
-    }
-}
-
-fn parse_lights(mut file_content: &str) -> winnow::Result<Graph> {
+fn parse_lights(mut file_content: &str) -> winnow::Result<Vec<Light>> {
     use winnow::ascii::*;
     use winnow::prelude::*;
 
@@ -155,29 +38,141 @@ fn parse_lights(mut file_content: &str) -> winnow::Result<Graph> {
     let parse_light =
         winnow::combinator::separated_pair(winnow::ascii::dec_uint, '-', parse_connected_to)
             .map(|(id, connected_to): (usize, Vec<_>)| Light { id, connected_to });
+
     let mut parse_lights = winnow::combinator::separated(0.., parse_light, newline);
 
-    let lights: Vec<_> = parse_lights.parse_next(&mut file_content)?;
-
-    let mut res = Graph::default();
-
-    for l in lights {
-        res.connect(l.id, l.connected_to.iter().copied());
-    }
-
-    Ok(res)
+    parse_lights.parse_next(&mut file_content)
 }
 
 #[tracing::instrument(skip(file_content))]
 pub fn part1(file_content: &str) -> usize {
-    let grid = parse_lights(file_content).unwrap().resolve_grid();
+    let lights = parse_lights(file_content).unwrap();
+    let grid = resolve_grid(&lights);
     let middle = grid.size() / 2;
     grid.get(middle).copied().flatten().unwrap()
 }
 
+fn resolve_grid(lights: &[Light]) -> Grid<Option<usize>> {
+    let mut graph: Graph<usize, (), Undirected, _> = petgraph::graph::Graph::new_undirected();
+
+    graph.reserve_edges(lights.len());
+
+    let light_id_to_node_id = lights
+        .iter()
+        .flat_map(|x| std::iter::once(x.id).chain(x.connected_to.iter().copied()))
+        .unique()
+        .map(|id| (id, graph.add_node(id)))
+        .collect::<HashMap<_, _>>();
+
+    graph.reserve_edges(lights.iter().map(|x| x.connected_to.len()).sum::<usize>());
+
+    for light in lights {
+        let src = light_id_to_node_id.get(&light.id).copied().unwrap();
+        for connected_id in &light.connected_to {
+            let dst = light_id_to_node_id.get(connected_id).copied().unwrap();
+            graph.add_edge(src, dst, ());
+        }
+    }
+
+    let mut grid = Grid::default();
+
+    macro_rules! safe_unwrap {
+        ($opt:expr) => {
+            match $opt {
+                Some(x) => x,
+                None => return grid,
+            }
+        };
+    }
+
+    macro_rules! get_light_id {
+        ($node_id:expr) => {
+            graph.node_weight($node_id).copied().unwrap()
+        };
+    }
+
+    macro_rules! get_edges_count {
+        ($node_id:expr) => {
+            graph.edges($node_id).count()
+        };
+    }
+
+    let corner_a = safe_unwrap!(
+        graph
+            .node_indices()
+            .find(|node_index| get_edges_count!(*node_index) <= 2)
+    );
+
+    grid.resize(IVec2::splat(1), Some(get_light_id!(corner_a)));
+
+    let corner_a_neighbour = safe_unwrap!(graph.edges(corner_a).next()).target();
+
+    grid.resize(IVec2::new(2, 1), None);
+    grid.set(IVec2::X, Some(get_light_id!(corner_a_neighbour)));
+
+    let (corner_b, distance_from_a_to_b) = safe_unwrap!(
+        std::iter::successors(
+            Some((corner_a, corner_a_neighbour, 1usize)),
+            |(prev, current, distance)| {
+                graph
+                    .edges(*current)
+                    .map(|e| e.target())
+                    .filter(|target| prev != target && get_edges_count!(*target) <= 3)
+                    .collect_array::<1>()
+                    .map(|[a]| (*current, a, distance + 1))
+            },
+        )
+        .map(|(_, current, distance)| (current, distance))
+        .take_while_inclusive(|(current, _)| get_edges_count!(*current) >= 3)
+        .last()
+    );
+
+    let [distance_to_a, distance_to_b] = [corner_a, corner_b].map(|corner| {
+        pathfinding::prelude::dijkstra_reach(&corner, |id| {
+            graph.edges(*id).map(|e| (e.target(), 1))
+        })
+        .map(|x| (x.node, x.total_cost))
+        .collect::<HashMap<_, _>>()
+    });
+
+    let mut resolved_positions = Vec::with_capacity(graph.node_count());
+
+    for p in graph.node_indices() {
+        let Some(x_plus_y) = distance_to_a.get(&p).copied() else {
+            continue;
+        };
+
+        let Some(distance_from_a_to_be_minus_x_plus_y) = distance_to_b.get(&p).copied() else {
+            continue;
+        };
+
+        let y = (x_plus_y + distance_from_a_to_be_minus_x_plus_y - distance_from_a_to_b) / 2;
+        let x = x_plus_y - y;
+        let pos = IVec2::new(x as i32, y as i32);
+        resolved_positions.push((pos, get_light_id!(p)))
+    }
+
+    grid.resize(
+        resolved_positions
+            .iter()
+            .map(|(pos, _)| *pos)
+            .reduce(|a, b| a.max(b))
+            .unwrap()
+            + IVec2::splat(1),
+        None,
+    );
+
+    for (k, v) in resolved_positions {
+        grid.set(k, Some(v));
+    }
+
+    grid
+}
+
 #[tracing::instrument(skip(file_content))]
 pub fn part2(file_content: &str, known_ids: [(usize, IVec2); 3], expected_id: usize) -> (Rat, Rat) {
-    let grid = parse_lights(file_content).unwrap().resolve_grid();
+    let lights = parse_lights(file_content).unwrap();
+    let grid = resolve_grid(&lights);
 
     let [p1, p2, p3, relative_position_of_expected_id] =
         [known_ids[0].0, known_ids[1].0, known_ids[2].0, expected_id].map(|id| {

@@ -3,7 +3,7 @@ use std::ops::Range;
 use glam::IVec2;
 use itertools::Itertools;
 
-#[derive(PartialEq, Eq, Hash, Clone)]
+#[derive(PartialEq, Eq, Hash, Clone, Default)]
 pub struct Grid<T> {
     arr: Vec<T>,
     row_start_indexes: Vec<usize>,
