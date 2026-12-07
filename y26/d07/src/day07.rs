@@ -117,7 +117,7 @@ impl<'t> CoordGraph<'t> {
                         return Some(pos);
                     }
                 }
-                Restriction::Linear {
+                Restriction::Linear2 {
                     a,
                     b,
                     ka,
@@ -332,7 +332,7 @@ impl<'t> CoordGraph<'t> {
                 Restriction::Difference { a, b, a_minus_b } => {
                     saved_graph.add_edge(a, b, format!("{},{}", a_minus_b.x, a_minus_b.y));
                 }
-                Restriction::Linear {
+                Restriction::Linear2 {
                     a,
                     b,
                     c: a_ka_plus_b_kb,
@@ -375,7 +375,7 @@ impl<'t> CoordGraph<'t> {
             .restrictions
             .iter()
             .filter_map(|x| match x {
-                Restriction::Linear {
+                Restriction::Linear2 {
                     c: a_ka_plus_b_kb,
                     a,
                     b,
@@ -559,7 +559,7 @@ fn parse_graph(file_content: &str) -> winnow::Result<CoordGraph<'_>> {
             PositionDefinition::Between(a, b) => {
                 let a_id = get_node_id!(a);
                 let b_id = get_node_id!(b);
-                let new_resriction = Restriction::Linear {
+                let new_resriction = Restriction::Linear2 {
                     c: node_id,
                     a: a_id,
                     b: b_id,
@@ -600,7 +600,7 @@ enum Restriction {
         b: NodeIndex,
         a_minus_b: IVec2,
     },
-    Linear {
+    Linear2 {
         a: NodeIndex,
         b: NodeIndex,
         ka: Rat,
@@ -613,7 +613,7 @@ impl Restriction {
     fn related_nodes(self) -> impl Iterator<Item = NodeIndex> {
         match self {
             Restriction::Difference { a, b, .. } => Either::Right([a, b].into_iter()),
-            Restriction::Linear { c, a, b, .. } => Either::Left([a, b, c].into_iter()),
+            Restriction::Linear2 { c, a, b, .. } => Either::Left([a, b, c].into_iter()),
         }
     }
 }
@@ -637,14 +637,14 @@ impl std::cmp::PartialEq for Restriction {
                     || (l_a == r_b && l_b == r_a && *l_a_minus_b == -r_a_minus_b)
             }
             (
-                Self::Linear {
+                Self::Linear2 {
                     c: l_c,
                     a: l_a,
                     b: l_b,
                     ka: l_ka,
                     kb: l_kb,
                 },
-                Self::Linear {
+                Self::Linear2 {
                     c: r_c,
                     a: r_a,
                     b: r_b,
