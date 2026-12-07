@@ -37,13 +37,13 @@ pub fn part2(file_content: &str) -> String {
 }
 
 struct Node<'t> {
-    name: &'t str,
+    names: Vec<&'t str>,
     position: Option<IVec2>,
 }
 
 impl std::fmt::Display for Node<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.name)?;
+        write!(f, "{}", self.names.first().unwrap())?;
         if let Some(p) = self.position {
             write!(f, "at {},{}", p.x, p.y)?;
         }
@@ -66,7 +66,12 @@ impl<'t> CoordGraph<'t> {
     }
 
     fn get_node_name(&self, index: NodeIndex) -> &str {
-        self.graph.node_weight(index).unwrap().name
+        self.graph
+            .node_weight(index)
+            .unwrap()
+            .names
+            .first()
+            .unwrap()
     }
 
     fn calculate_position(&mut self, node_index: NodeIndex) -> Option<IVec2> {
@@ -530,7 +535,7 @@ fn parse_graph(file_content: &str) -> winnow::Result<CoordGraph<'_>> {
                 Some(node_id) => *node_id,
                 None => {
                     let node_id = graph.add_node(Node {
-                        name: $id,
+                        names: vec![$id],
                         position: None,
                     });
 

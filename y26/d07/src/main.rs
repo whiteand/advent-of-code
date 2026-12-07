@@ -33,11 +33,19 @@ fn main() {
 
     let mut instant = std::time::Instant::now();
 
-    // let result = part1(&input);
-    // println!("Part 1: {}", result);
-    // println!("Time: {:?}", instant.elapsed());
+    let result = part1(&input);
+    println!(
+        "Part 1: {} ({})",
+        &result,
+        if result == "15286,14726" {
+            "correct"
+        } else {
+            "incorrect"
+        }
+    );
+    println!("Time: {:?}", instant.elapsed());
 
-    // println!();
+    println!();
 
     instant = std::time::Instant::now();
     let result = part2(&input);
