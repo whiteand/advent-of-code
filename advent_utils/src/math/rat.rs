@@ -23,6 +23,10 @@ impl Rat {
             self.bottom = bottom / gcd;
         }
     }
+
+    pub fn abs(self) -> Self {
+        Self::new(self.top * self.signum(), self.bottom)
+    }
 }
 
 impl std::iter::Sum for Rat {

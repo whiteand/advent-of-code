@@ -170,6 +170,179 @@ impl<'t> CoordGraph<'t> {
         new_node_index
     }
 
+    fn get_distance_between(&self, u_id: NodeIndex, v_id: NodeIndex) -> Option<[Rat; 2]> {
+        if u_id == v_id {
+            return Some([Rat::ZERO; 2]);
+        }
+        if let Some(u) = self.get_position(u_id)
+            && let Some(v) = self.get_position(v_id)
+        {
+            let x = rat!(v.x - u.x);
+            let y = rat!(v.y - u.y);
+
+            return Some([x, y]);
+        };
+
+        for (_, eq) in self
+            .iter_equations_by_node_id(u_id)
+            .filter(|x| x.1.coefficients.len() == 2)
+            .chain(
+                self.iter_equations_by_node_id(v_id)
+                    .filter(|x| x.1.coefficients.len() == 2),
+            )
+        {
+            let Some(a) = eq.get_coefficient(u_id) else {
+                continue;
+            };
+            let Some(b) = eq.get_coefficient(v_id) else {
+                continue;
+            };
+            if b == rat!(0) {
+                continue;
+            }
+            if a.abs() != b.abs() {
+                continue;
+            }
+            if a == b {
+                continue;
+            }
+
+            return Some(eq.free.map(|f| -f / b));
+        }
+
+        None
+    }
+
+    fn is_transitive_duplicate(&self, a: NodeIndex, b: NodeIndex) -> bool {
+        if a == b {
+            return false;
+        }
+        // DMGW = a
+        // GG = m
+        // RJCGDC = n
+        // WPRDRM = k
+        // BFFC = t
+        // delta = 147,118
+        // KH = b
+        //
+
+        //
+
+        let [a_eqs, b_eqs] = [a, b].map(|id| {
+            self.iter_equations_by_node_id(id)
+                .map(|(_, eq)| eq)
+                .filter(|eq| eq.coefficients.len() == 3 && eq.free == [Rat::ZERO; 2])
+                .collect_vec()
+        });
+
+        for a_eq in &a_eqs {
+            let a_coef = a_eq.get_coefficient(a).unwrap();
+            let (m, m_coef) = a_eq
+                .coefficients
+                .iter()
+                .find(|x| x.0 != a)
+                .map(|x| (x.0, x.1))
+                .unwrap();
+            let (n, n_coef) = a_eq
+                .coefficients
+                .iter()
+                .find(|x| x.0 != a && x.0 != m)
+                .map(|x| (x.0, x.1))
+                .unwrap();
+
+            //
+
+            // a_coef * a + m_coef * m + n_coef * n = 0
+            // a + m_coef / a_coef * m + n_coef / a_coef * n = 0
+            // k = m + delta
+            // t = n + delta
+            // b + k_coef / b_coef * k + t_coef / b_coef * t = 0
+
+            // b + k_coef / b_coef * m  + t_coef / b_coef * n + (k_coef / b_coef + t_coef / b_coef) * delta= 0
+            // a + m_coef / a_coef * m + n_coef / a_coef * n = 0
+            // (b-a) + (k_coef / b_coef  - m_coef / a_coef ) * m + (t_coef / b_coef  - n_coef / a_coef )* n + (k_coef / b_coef + t_coef / b_coef) * delta
+            // b = a | if
+            //       | k_coef / b_coef  - m_coef / a_coef = 0
+            //       | t_coef / b_coef  - n_coef / a_coef = 0
+            //       | k_coef / b_coef + t_coef / b_coef = 0 || delta = 0
+
+            for b_eq in &b_eqs {
+                let b_coef = b_eq.get_coefficient(b).unwrap();
+                let (k_or_t, k_or_t_coef) = b_eq
+                    .coefficients
+                    .iter()
+                    .find(|x| x.0 != b)
+                    .map(|x| (x.0, x.1))
+                    .unwrap();
+                let (t_or_k, t_or_k_coef) = b_eq
+                    .coefficients
+                    .iter()
+                    .find(|x| x.0 != b && x.0 != k_or_t)
+                    .map(|x| (x.0, x.1))
+                    .unwrap();
+
+                for (k, k_coef, t, t_coef) in [
+                    (k_or_t, k_or_t_coef, t_or_k, t_or_k_coef),
+                    (t_or_k, t_or_k_coef, k_or_t, k_or_t_coef),
+                ] {
+                    if k_coef / b_coef - m_coef / a_coef != rat!(0) {
+                        continue;
+                    }
+
+                    if t_coef / b_coef - n_coef / a_coef != rat!(0) {
+                        continue;
+                    }
+
+                    let [a_name, m_name, n_name, k_name, t_name, b_name] =
+                        [a, m, n, k, t, b].map(|id| self.get_node_name(id));
+
+                    let Some(dk) = self.get_distance_between(k, m) else {
+                        continue;
+                    };
+                    let Some(dt) = self.get_distance_between(t, n) else {
+                        continue;
+                    };
+                    if dk != dt {
+                        continue;
+                    }
+
+                    if a_name == Some("KH")
+                        && b_name == Some("DMGW")
+                        && n_name == Some("BFFC")
+                        && m_name == Some("WPRDRM")
+                        && k_name == Some("GG")
+                    {
+                        println!(
+                            "a = {:?}, m = {:?}, n = {:?}, k = {:?}, t= {:?}, b = {:?}, dk = {dk:?}, dt = {dt:?}",
+                            a_name, m_name, n_name, k_name, t_name, b_name,
+                        );
+                    }
+                    if k_coef + t_coef != rat!(0) && dk != [Rat::ZERO; 2] {
+                        dbg!(k_coef, t_coef);
+                        continue;
+                    }
+
+                    dbg!(a, b);
+                    println!("A ={a:?}, B= {b:?}");
+
+                    println!("A Equations:");
+                    for eq in a_eqs {
+                        eq.print(&self.graph);
+                        println!();
+                    }
+                    println!("B Equations:");
+                    for eq in b_eqs {
+                        eq.print(&self.graph);
+                        println!();
+                    }
+
+                    todo!();
+                }
+            }
+        }
+
+        false
+    }
     fn is_duplicate(&self, a: NodeIndex, b: NodeIndex) -> bool {
         if a == b {
             return false;
@@ -251,6 +424,15 @@ impl<'t> CoordGraph<'t> {
                 return true;
             }
         }
+
+        if self.is_transitive_duplicate(a, b) {
+            return true;
+        }
+
+        // DMGW in the middle of GG and RJCGDC
+        // WPRDRM = GG + 147,118
+        // BFFC = RJCGDC + (147,118)
+        // KH in the middle of WPRDRM and BFFC
 
         false
     }
@@ -770,11 +952,15 @@ impl Equation {
 
         assert!(!coefficients.is_empty());
 
-        let min_coef = coefficients
+        let mut min_coef = coefficients
             .iter()
             .map(|x| if x.1 < rat!(0) { x.1 * rat!(-1) } else { x.1 })
             .min()
             .unwrap();
+
+        if coefficients.first().map(|x| x.1).unwrap() < rat!(0) {
+            min_coef *= rat!(-1);
+        }
 
         if min_coef != rat!(1) {
             for (_, c) in coefficients {
@@ -792,6 +978,10 @@ impl Equation {
         } else {
             false
         }
+    }
+
+    fn get_coefficient(&self, a: NodeIndex) -> Option<Rat> {
+        self.coefficients.iter().find(|x| x.0 == a).map(|x| x.1)
     }
 }
 
