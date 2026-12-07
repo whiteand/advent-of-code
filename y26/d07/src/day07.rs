@@ -1,13 +1,12 @@
 use advent_utils::glam::{IVec2, Vec2};
-use petgraph::Graph;
+use advent_utils::math::Rat;
 use petgraph::dot::{Config, Dot};
 use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
 
-use advent_utils::winnow;
+use advent_utils::{rat, winnow};
 use itertools::{Either, Itertools};
 use petgraph::graph::NodeIndex;
-use petgraph::visit::EdgeRef;
 
 #[tracing::instrument(skip(file_content))]
 pub fn part1(file_content: &str) -> String {
@@ -22,10 +21,7 @@ pub fn part1(file_content: &str) -> String {
 pub fn part2(file_content: &str) -> String {
     let mut graph = parse_graph(file_content).unwrap();
 
-    graph.infer_relations();
-    for n in graph.graph.node_indices() {
-        graph.calculate_position(n);
-    }
+    while graph.infer_relations() > 0 {}
 
     let position = graph.get_position(graph.get_node_index_by_name("X").unwrap());
     let path = std::path::PathBuf::from_str("graph.svg").unwrap();
@@ -73,21 +69,26 @@ impl<'t> CoordGraph<'t> {
     }
 
     fn calculate_position(&mut self, node_index: NodeIndex) -> Option<IVec2> {
-        // println!("Searching for {}", self.get_node_name(node_index));
-
         if let Some(p) = self.get_position(node_index) {
             return Some(p);
         }
+        if self.calculating.contains(&node_index) {
+            return None;
+        }
+        self.calculating.insert(node_index);
+
+        // println!("Searching for {}", self.get_node_name(node_index));
 
         macro_rules! find_pos {
             ($a:expr) => {{
                 let ind = $a;
                 if self.calculating.contains(&ind) {
                     None
+                } else if let Some(p) = self.get_position(ind) {
+                    Some(p)
                 } else {
-                    self.calculating.insert(ind);
                     let res = self.calculate_position(ind);
-                    self.calculating.remove(&ind);
+                    // println!("Found for {}", self.get_node_name(ind));
                     res
                 }
             }};
@@ -102,6 +103,7 @@ impl<'t> CoordGraph<'t> {
                         };
                         let pos = b_pos + a_minus_b;
                         self.set_pos(node_index, pos);
+                        self.calculating.remove(&node_index);
                         return Some(pos);
                     }
                     if b == node_index {
@@ -110,47 +112,65 @@ impl<'t> CoordGraph<'t> {
                         };
                         let pos = a_pos - a_minus_b;
                         self.set_pos(node_index, pos);
+                        self.calculating.remove(&node_index);
                         return Some(pos);
                     }
                 }
-                Restriction::InBetween { middle, a, b } => {
-                    if a == b {
-                        unreachable!();
-                    }
-                    if a == node_index {
-                        let Some(middle_pos) = find_pos!(middle) else {
-                            continue;
-                        };
-                        let Some(b_pos) = find_pos!(b) else {
-                            continue;
-                        };
-
-                        // middle_pos * 2 -  b_pos = a_pos
-                        let pos = middle_pos * 2 - b_pos;
+                Restriction::Linear {
+                    a,
+                    b,
+                    ka,
+                    kb,
+                    c: a_ka_plus_b_kb,
+                } => {
+                    // a_ka_plus_b_kb_pos = a_pos * ka + b_pos * kb
+                    if a_ka_plus_b_kb == node_index
+                        && let Some(a_pos) = find_pos!(a)
+                        && let Some(b_pos) = find_pos!(b)
+                    {
+                        // x = a_pos * ka + b_pos * kb
+                        let pos_x: i32 = (rat!(a_pos.x) * ka + rat!(b_pos.x) * kb)
+                            .try_into()
+                            .unwrap();
+                        let pos_y: i32 = (rat!(a_pos.y) * ka + rat!(b_pos.y) * kb)
+                            .try_into()
+                            .unwrap();
+                        let pos = IVec2::new(pos_x, pos_y);
                         self.set_pos(node_index, pos);
+                        self.calculating.remove(&node_index);
                         return Some(pos);
                     }
-                    if b == node_index {
-                        let Some(middle_pos) = find_pos!(middle) else {
-                            continue;
-                        };
-                        let Some(a_pos) = find_pos!(a) else {
-                            continue;
-                        };
 
-                        let pos = middle_pos * 2 - a_pos;
+                    if b == node_index
+                        && let Some(a_ka_plus_b_kb_pos) = find_pos!(a_ka_plus_b_kb)
+                        && let Some(a_pos) = find_pos!(a)
+                    {
+                        // x = (a_ka_plus_b_kb_pos - a_pos * ka) * 1/  kb=  x
+                        let pos_x: i32 = ((rat!(a_ka_plus_b_kb_pos.x) - rat!(a_pos.x) * ka) / kb)
+                            .try_into()
+                            .unwrap();
+                        let pos_y: i32 = ((rat!(a_ka_plus_b_kb_pos.y) - rat!(a_pos.y) * ka) / kb)
+                            .try_into()
+                            .unwrap();
+                        let pos = IVec2::new(pos_x, pos_y);
                         self.set_pos(node_index, pos);
+                        self.calculating.remove(&node_index);
                         return Some(pos);
                     }
-                    if middle == node_index {
-                        let Some(a_pos) = find_pos!(a) else {
-                            continue;
-                        };
-                        let Some(b_pos) = find_pos!(b) else {
-                            continue;
-                        };
-                        let pos = (a_pos + b_pos) / 2;
+                    if a == node_index
+                        && let Some(a_ka_plus_b_kb_pos) = find_pos!(a_ka_plus_b_kb)
+                        && let Some(b_pos) = find_pos!(b)
+                    {
+                        // x = (a_ka_plus_b_kb_pos - a_pos * ka) * 1/  kb=  x
+                        let pos_x: i32 = ((rat!(a_ka_plus_b_kb_pos.x) - rat!(b_pos.x) * kb) / ka)
+                            .try_into()
+                            .unwrap();
+                        let pos_y: i32 = ((rat!(a_ka_plus_b_kb_pos.y) - rat!(b_pos.y) * kb) / ka)
+                            .try_into()
+                            .unwrap();
+                        let pos = IVec2::new(pos_x, pos_y);
                         self.set_pos(node_index, pos);
+                        self.calculating.remove(&node_index);
                         return Some(pos);
                     }
                 }
@@ -290,6 +310,14 @@ impl<'t> CoordGraph<'t> {
         for n in self.graph.node_indices() {
             self.calculate_position(n);
         }
+
+        let unknown_cnt = self
+            .graph
+            .node_indices()
+            .filter(|x| self.get_position(*x).is_none())
+            .count();
+        println!("Unknown {unknown_cnt}");
+
         for n in self.graph.node_indices() {
             saved_graph.add_node(format!("{}", self.get_node_name(n)));
         }
@@ -302,17 +330,23 @@ impl<'t> CoordGraph<'t> {
                 Restriction::Difference { a, b, a_minus_b } => {
                     saved_graph.add_edge(a, b, format!("{},{}", a_minus_b.x, a_minus_b.y));
                 }
-                Restriction::InBetween { middle, a, b } => {
-                    let between_node = saved_graph.add_node(format!("between"));
-                    saved_graph.add_edge(middle, between_node, format!(""));
-                    saved_graph.add_edge(between_node, a, format!(""));
-                    saved_graph.add_edge(between_node, b, format!(""));
+                Restriction::Linear {
+                    a,
+                    b,
+                    c: a_ka_plus_b_kb,
+                    ka,
+                    kb,
+                } => {
+                    let between_node = saved_graph.add_node(format!("+"));
+                    saved_graph.add_edge(a_ka_plus_b_kb, between_node, format!("="));
+                    saved_graph.add_edge(between_node, a, format!("{}/{}", ka.top, ka.bottom));
+                    saved_graph.add_edge(between_node, b, format!("{}/{}", kb.top, kb.bottom));
                 }
             }
         }
         let get_node_attrs = |_, (b, label)| {
             if label == "between" {
-                format!(r##"style="filled"; fillcolor="#eaeaea"; fontcolor="#fff" label="<->""##)
+                format!(r##"style="filled"; fillcolor="#eaeaea"; fontcolor="#fff" label="+""##)
             } else if let Some(_) = self.get_position(b) {
                 format!(
                     r##"label="{}"; style="filled"; fillcolor="#1e1e1e"; fontcolor="#ffffff" "##,
@@ -339,57 +373,95 @@ impl<'t> CoordGraph<'t> {
             .restrictions
             .iter()
             .filter_map(|x| match x {
-                Restriction::InBetween { middle, a, b } => Some((*middle, *a, *b)),
+                Restriction::Linear {
+                    c: a_ka_plus_b_kb,
+                    a,
+                    b,
+                    ka,
+                    kb,
+                } => Some((*a_ka_plus_b_kb, *a, *b, *ka, *kb)),
                 _ => None,
             })
             .collect_vec();
 
-        for [r1, r2] in betweens.iter().copied().array_combinations::<2>() {
-            match (r1, r2) {
-                ((prev_p, prev_a, prev_b), (next_p, next_a, next_b)) => {
-                    if prev_p != next_p && prev_a == next_a && prev_b == next_b {
-                        let inc = self.add_equal(prev_p, next_p);
-                        added += inc;
-                        if inc > 0 {
-                            // println!(
-                            //     "{} and {} are both between {} and {} => {} = {}",
-                            //     self.get_node_name(prev_p),
-                            //     self.get_node_name(next_p),
-                            //     self.get_node_name(next_a),
-                            //     self.get_node_name(next_b),
-                            //     self.get_node_name(prev_p),
-                            //     self.get_node_name(next_p)
-                            // );
-                        }
-                    }
-                    if prev_p == next_p {
-                        for (cond, eq1, eq2) in [
-                            (prev_a == next_a, prev_b, next_b),
-                            (prev_b == next_b, prev_a, next_a),
-                            (prev_b == next_a, prev_a, next_b),
-                            (prev_a == next_b, prev_b, next_a),
-                        ] {
-                            if cond {
-                                let inc = self.add_equal(eq1, eq2);
-                                added += inc;
-                                if inc > 0 {
-                                    // println!(
-                                    //     "{} is between ({},{}) and ({}, {}) => {} == {}",
-                                    //     self.get_node_name(prev_p),
-                                    //     self.get_node_name(prev_a),
-                                    //     self.get_node_name(prev_b),
-                                    //     self.get_node_name(next_a),
-                                    //     self.get_node_name(next_b),
-                                    //     self.get_node_name(eq1),
-                                    //     self.get_node_name(eq2),
-                                    // );
-                                }
-                            }
-                        }
+        for [(ps, pa, pb, pka, pkb), (ns, na, nb, nka, nkb)] in
+            betweens.iter().copied().array_combinations::<2>()
+        {
+            // ps = pka * pa + pkb * pb
+            // ns = nka * na + nkb * nb
+
+            if ps == ns {
+                // pka * pa + pkb * pb = nka * na + nkb * nb
+                if pa == pb {
+                    // x = pa
+                    // pka * x + pkb * x = nka * na + nkb * nb
+                    // k = (pka + pkb)
+                    // k * x = nka * na + nkb * nb
+                    // x = nka / k * na + nkb / k * nb
+                    let k = pka + pkb;
+                    let new_ka = nka / k;
+                    let new_kb = nkb / k;
+                    added += self.add_restriction(Restriction::Linear {
+                        a: na,
+                        b: nb,
+                        ka: new_ka,
+                        kb: new_kb,
+                        c: pa,
+                    }) as usize;
+                }
+                if pa == na {
+                    // pa = x
+                    // pka * x + pkb * pb = nka * x + nkb * nb
+                    // (pka - nka) * x = nkb * nb - pkb * pb
+                    if pka == nka {
+                        // pkb * pb = nkb * nb
+                        assert_eq!(pkb, nkb);
+                        added += self.add_equal(pb, nb)
+                    } else {
+                        let k = pka - nka;
+                        // x = nkb / k * nb - pkb / k * pb
+                        let new_ka = nkb / k;
+                        let new_kb = Rat::MINUS_ONE * pkb / k;
+                        added += self.add_restriction(Restriction::Linear {
+                            a: nb,
+                            b: pb,
+                            ka: new_ka,
+                            kb: new_kb,
+                            c: pa,
+                        }) as usize;
                     }
                 }
-                _ => {}
+                if pa == nb {
+                    // pa = x
+                    // pka * x + pkb * pb = nka * na + nkb * x
+                    let k = pka - nkb;
+                    if k == rat!(0) {
+                        // pkb * pb = nka * na
+                        assert_eq!(pkb, nka);
+                        added += self.add_equal(pb, na);
+                    } else {
+                        added += self.add_restriction(Restriction::Linear {
+                            a: na,
+                            b: pb,
+                            ka: nka / k,
+                            kb: rat!(-1) * pkb / k,
+                            c: pa,
+                        }) as usize;
+                    }
+                }
+                // pka * pa + pkb * pb = nka * na + nkb * nb
+                // if pb == na {}
+                // if pb == nb {}
+                // if na == nb {}
             }
+            // if ps == na {}
+            // if ps == nb {}
+            // if pa == ns {}
+            // if pa == na {}
+            // if pa == nb {}
+            // if pb == ns {}
+            // if pb == na {}
+            // if pb == nb {}
         }
 
         let distances = self
@@ -401,6 +473,23 @@ impl<'t> CoordGraph<'t> {
                 _ => None,
             })
             .collect_vec();
+
+        for [(pa, pb, pa_minus_b), (na, nb, na_minus_b)] in
+            distances.iter().copied().array_combinations()
+        {
+            if pa == na {
+                added += self.add_symmetric_from(nb, pb, pa_minus_b - na_minus_b);
+            }
+            if pa == nb {
+                added += self.add_symmetric_from(na, pb, pa_minus_b + na_minus_b);
+            }
+            if pb == na {
+                added += self.add_symmetric_from(pa, nb, na_minus_b + pa_minus_b);
+            }
+            if pb == nb {
+                added += self.add_symmetric_from(pa, na, pa_minus_b - na_minus_b);
+            }
+        }
 
         for (a, b, a_minus_b) in &distances {
             added += self.add_from(*b, *a, -a_minus_b) as usize;
@@ -420,11 +509,14 @@ impl<'t> CoordGraph<'t> {
     }
 
     fn add_from(&mut self, a: NodeIndex, b: NodeIndex, a_minus_b: IVec2) -> bool {
-        let restriction = Restriction::Difference { a, b, a_minus_b };
-        if self.restrictions.contains(&restriction) {
+        self.add_restriction(Restriction::Difference { a, b, a_minus_b })
+    }
+
+    fn add_restriction(&mut self, r: Restriction) -> bool {
+        if self.restrictions.contains(&r) {
             return false;
         }
-        self.restrictions.push(restriction);
+        self.restrictions.push(r);
         true
     }
 }
@@ -518,10 +610,12 @@ fn parse_graph(file_content: &str) -> winnow::Result<CoordGraph<'_>> {
             PositionDefinition::Between(a, b) => {
                 let a_id = get_node_id!(a);
                 let b_id = get_node_id!(b);
-                let new_resriction = Restriction::InBetween {
-                    middle: node_id,
+                let new_resriction = Restriction::Linear {
+                    c: node_id,
                     a: a_id,
                     b: b_id,
+                    ka: rat!(1, 2u128),
+                    kb: rat!(1, 2u128),
                 };
                 if !restrictions.contains(&new_resriction) {
                     restrictions.push(new_resriction);
@@ -557,10 +651,12 @@ enum Restriction {
         b: NodeIndex,
         a_minus_b: IVec2,
     },
-    InBetween {
-        middle: NodeIndex,
+    Linear {
         a: NodeIndex,
         b: NodeIndex,
+        ka: Rat,
+        kb: Rat,
+        c: NodeIndex,
     },
 }
 
@@ -568,7 +664,7 @@ impl Restriction {
     fn related_nodes(self) -> impl Iterator<Item = NodeIndex> {
         match self {
             Restriction::Difference { a, b, .. } => Either::Right([a, b].into_iter()),
-            Restriction::InBetween { middle, a, b } => Either::Left([a, b, middle].into_iter()),
+            Restriction::Linear { c, a, b, .. } => Either::Left([a, b, c].into_iter()),
         }
     }
 }
@@ -592,17 +688,33 @@ impl std::cmp::PartialEq for Restriction {
                     || (l_a == r_b && l_b == r_a && *l_a_minus_b == -r_a_minus_b)
             }
             (
-                Self::InBetween {
-                    middle: l_middle,
+                Self::Linear {
+                    c: l_c,
                     a: l_a,
                     b: l_b,
+                    ka: l_ka,
+                    kb: l_kb,
                 },
-                Self::InBetween {
-                    middle: r_middle,
+                Self::Linear {
+                    c: r_c,
                     a: r_a,
                     b: r_b,
+                    ka: r_ka,
+                    kb: r_kb,
                 },
-            ) => l_middle == r_middle && (l_a == r_a && l_b == r_b || l_a == r_b && l_b == r_a),
+            ) => [
+                (l_c, l_ka, l_a, l_kb, l_b) == (r_c, r_ka, r_a, r_kb, r_b),
+                (l_c, l_ka, l_a, l_kb, l_b) == (r_c, r_kb, r_b, r_ka, r_a),
+                (l_c, *l_ka, l_a, *l_kb, l_b)
+                    == (r_a, r_ka.reverse(), r_c, (*r_kb * rat!(-1) / *r_ka), r_b),
+                (l_c, *l_ka, l_a, *l_kb, l_b)
+                    == (r_a, (*r_kb * rat!(-1) / *r_ka), r_b, r_ka.reverse(), r_c),
+                (l_c, *l_ka, l_a, *l_kb, l_b)
+                    == (r_b, r_kb.reverse(), r_c, (*r_ka * rat!(-1) / *r_kb), r_a),
+                (l_c, *l_ka, l_a, *l_kb, l_b)
+                    == (r_b, (*r_ka * rat!(-1) / *r_kb), r_a, r_kb.reverse(), r_c),
+            ]
+            .contains(&true),
             _ => false,
         }
     }
