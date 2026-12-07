@@ -227,6 +227,25 @@ impl From<i128> for Rat {
     }
 }
 
+#[macro_export]
+macro_rules! rat {
+    (0) => {
+        Rat::ZERO
+    };
+    (1) => {
+        Rat::ONE
+    };
+    (-1) => {
+        Rat::MINUS_ONE
+    };
+    ($v:expr) => {
+        Rat::from($v)
+    };
+    ($t:expr, $b:expr) => {
+        Rat::new(i128::from($t), u128::from($b))
+    };
+}
+
 macro_rules! impl_from_num {
     ($($typ:ty),+) => {
         $(
