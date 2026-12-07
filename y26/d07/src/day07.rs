@@ -11,6 +11,7 @@ use petgraph::graph::NodeIndex;
 #[tracing::instrument(skip(file_content))]
 pub fn part1(file_content: &str) -> String {
     let mut graph = parse_graph(file_content).unwrap();
+    while graph.infer_relations() > 0 {}
     let position = graph
         .calculate_position(graph.get_node_index_by_name("SHOVEL").unwrap())
         .unwrap();
