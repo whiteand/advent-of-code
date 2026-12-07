@@ -19,9 +19,44 @@ pub fn part1(file_content: &str) -> String {
 pub fn part2(file_content: &str) -> String {
     let mut graph = parse_graph(file_content).unwrap();
 
-    while graph.infer_relations() > 0 {}
+    loop {
+        let duplicate_pairs = graph.get_duplicate_pair().collect_vec();
+        if duplicate_pairs.is_empty() {
+            break;
+        }
+        for (a, b) in duplicate_pairs {
+            print!("Rename");
+            if let Some(name) = graph.get_node_name(a) {
+                print!(" {}", name);
+            } else {
+                print!(" {:?}", a);
+            }
+            if let Some(name) = graph.get_node_name(b) {
+                print!(" {}", name);
+            } else {
+                print!(" {:?}", b);
+            }
+            graph.rename(a, b);
+            println!(" equations={}", graph.equations.len());
+        }
+    }
 
-    graph.print_all_equations();
+    let bbc_id = graph.get_node_index_by_name("BBC").unwrap();
+    let hpc_id = graph.get_node_index_by_name("HPC").unwrap();
+    println!("Equations:");
+    for id in [bbc_id, hpc_id] {
+        println!("Id={id:?}");
+        // SHPDGP + BBC - 2 * GGDTR
+        for (i, eq) in graph.iter_equations_by_node_id(id) {
+            print!("[{i}]: ");
+            eq.print(&graph.graph);
+            println!();
+        }
+    }
+
+    if false {
+        graph.print_all_equations();
+    }
 
     let dot_path = std::path::PathBuf::from_str("graph.dot").unwrap();
     graph.save_as_dot(dot_path.as_path());
@@ -58,33 +93,190 @@ struct CoordGraph<'t> {
     graph: InnerGraph<'t>,
     node_id_by_name: HashMap<&'t str, NodeIndex>,
     equations: Vec<Equation>,
+    related_equations: HashMap<NodeIndex, Vec<usize>>,
     calculating: HashSet<NodeIndex>,
 }
 
 impl<'t> CoordGraph<'t> {
+    fn iter_equations_by_node_id(
+        &self,
+        node_index: NodeIndex,
+    ) -> impl Iterator<Item = (usize, &Equation)> {
+        self.related_equations
+            .get(&node_index)
+            .map(|x| x.as_slice())
+            .unwrap_or_default()
+            .iter()
+            .copied()
+            .map(|ind| (ind, &self.equations[ind]))
+    }
+
+    fn recalculated_related_equations(&mut self) {
+        for (_, v) in &mut self.related_equations {
+            v.clear();
+        }
+        for (ind, eq) in self.equations.iter().enumerate() {
+            for n in eq.related_nodes() {
+                self.related_equations.entry(n).or_default().push(ind);
+            }
+        }
+    }
     fn calculate_position_by_name(&mut self, name: &str) -> Option<IVec2> {
         let node_id = self.get_node_index_by_name(name)?;
 
         self.calculate_position(node_id)
     }
 
+    fn get_duplicate_pair(&self) -> impl Iterator<Item = (NodeIndex, NodeIndex)> {
+        self.graph
+            .node_indices()
+            .cartesian_product(self.graph.node_indices())
+            .filter(|x| x.0 != x.1 && self.is_duplicate(x.0, x.1))
+    }
+
+    fn rename(
+        &mut self,
+        mut old_node_index: NodeIndex,
+        mut new_node_index: NodeIndex,
+    ) -> NodeIndex {
+        if old_node_index == new_node_index {
+            return old_node_index;
+        }
+        if old_node_index < new_node_index {
+            (old_node_index, new_node_index) = (new_node_index, old_node_index)
+        }
+        for eq in self.equations.iter_mut() {
+            eq.rename(old_node_index, new_node_index);
+        }
+
+        self.equations.sort();
+        self.equations.dedup();
+
+        let old_names =
+            std::mem::take(&mut self.graph.node_weight_mut(old_node_index).unwrap().names);
+
+        {
+            let names = &mut self.graph.node_weight_mut(new_node_index).unwrap().names;
+            for old_name in old_names {
+                names.push(old_name);
+                self.node_id_by_name.insert(old_name, new_node_index);
+            }
+            names.sort();
+            names.dedup();
+        }
+
+        self.recalculated_related_equations();
+
+        new_node_index
+    }
+
+    fn is_duplicate(&self, a: NodeIndex, b: NodeIndex) -> bool {
+        if a == b {
+            return false;
+        }
+        for a_eq in self
+            .related_equations
+            .get(&a)
+            .map(|x| x.as_slice())
+            .unwrap_or_default()
+            .iter()
+            .copied()
+        {
+            let a_eq = &self.equations[a_eq];
+            let (_, a_coef) = a_eq
+                .coefficients
+                .iter()
+                .copied()
+                .find(|x| x.0 == a)
+                .unwrap();
+
+            let a_free = a_eq.free;
+
+            'next_b_eq: for b_eq in self
+                .related_equations
+                .get(&b)
+                .map(|x| x.as_slice())
+                .unwrap_or_default()
+                .iter()
+                .copied()
+            {
+                let b_eq = &self.equations[b_eq];
+                if b_eq.coefficients.len() != a_eq.coefficients.len() {
+                    continue;
+                }
+                if b_eq == a_eq {
+                    continue;
+                }
+                let (_, b_coef) = b_eq
+                    .coefficients
+                    .iter()
+                    .copied()
+                    .find(|x| x.0 == b)
+                    .unwrap();
+
+                let k = a_coef / b_coef;
+                let b_free = b_eq.free.map(|x| x * k);
+                if b_free != a_free {
+                    continue;
+                }
+                // TODO: Handle these cases
+                // 0 = 2 * DVSB + JT + MWCQN                                                                                              ▐
+                // 0 = JT + MWCQN - 2 * RDQHV
+
+                for (a, b) in a_eq.coefficients.iter().copied().filter(|x| x.0 != a).zip(
+                    b_eq.coefficients
+                        .iter()
+                        .copied()
+                        .filter(|y| y.0 != b)
+                        .map(|x| (x.0, x.1 * k)),
+                ) {
+                    if a.0 != b.0 {
+                        continue 'next_b_eq;
+                    }
+                    if a.1 != b.1 {
+                        continue 'next_b_eq;
+                    }
+                }
+                if false {
+                    println!(
+                        "Equations for {} and {}",
+                        self.unsafe_get_node_name(a),
+                        self.unsafe_get_node_name(b)
+                    );
+                    a_eq.print(&self.graph);
+                    println!();
+                    b_eq.print(&self.graph);
+                    println!();
+                }
+                return true;
+            }
+        }
+
+        false
+    }
+
     fn calculate_position(&mut self, node_index: NodeIndex) -> Option<IVec2> {
         assert!(self.calculating.is_empty());
         Self::inner_calculate_position(
             &mut self.graph,
+            &self.related_equations,
             &self.equations,
             &mut self.calculating,
             node_index,
         )
     }
 
-    fn get_node_name(&self, index: NodeIndex) -> &str {
+    fn get_node_name(&self, index: NodeIndex) -> Option<&str> {
         self.graph
             .node_weight(index)
             .unwrap()
             .names
             .first()
-            .unwrap()
+            .copied()
+    }
+
+    fn unsafe_get_node_name(&self, index: NodeIndex) -> &str {
+        self.get_node_name(index).unwrap()
     }
 
     fn print_all_equations(&self) {
@@ -97,6 +289,7 @@ impl<'t> CoordGraph<'t> {
 
     fn inner_calculate_position(
         graph: &mut InnerGraph<'_>,
+        related_equations: &HashMap<NodeIndex, Vec<usize>>,
         equations: &[Equation],
         calculating: &mut HashSet<NodeIndex>,
         node_index: NodeIndex,
@@ -117,18 +310,27 @@ impl<'t> CoordGraph<'t> {
                 if calculating.contains(&ind) {
                     None
                 } else {
-                    let res = Self::inner_calculate_position(graph, equations, calculating, ind);
+                    let res = Self::inner_calculate_position(
+                        graph,
+                        related_equations,
+                        equations,
+                        calculating,
+                        ind,
+                    );
                     // println!("Found for {}", self.get_node_name(ind));
                     res
                 }
             }};
         }
 
-        'eq: for equation in equations {
-            if !equation.related_nodes().contains(&node_index) {
-                continue;
-            }
-
+        'eq: for equation in related_equations
+            .get(&node_index)
+            .map(|x| x.as_slice())
+            .unwrap_or_default()
+            .iter()
+            .copied()
+            .map(|ind| &equations[ind])
+        {
             let mut others = HashMap::<NodeIndex, (Rat, IVec2)>::new();
             let mut my_coef = rat!(0);
             for (other_node_index, coef) in &equation.coefficients {
@@ -268,20 +470,38 @@ impl<'t> CoordGraph<'t> {
     fn save_as_dot(&mut self, dot_path: &std::path::Path) {
         let mut saved_graph = petgraph::graph::DiGraph::<String, String>::new();
 
-        for n in self.graph.node_indices() {
-            self.calculate_position(n);
-        }
-
-        let unknown_cnt = self
+        let node_indices = self
             .graph
             .node_indices()
+            .filter(|x| self.get_node_name(*x).is_some())
+            .collect_vec();
+
+        for n in &node_indices {
+            self.calculate_position(*n);
+        }
+
+        let unknown_cnt = node_indices
+            .iter()
+            .copied()
             .filter(|x| self.get_position(*x).is_none())
             .count();
         println!("Unknown {unknown_cnt}");
 
-        for n in self.graph.node_indices() {
-            saved_graph.add_node(format!("{}", self.get_node_name(n)));
-        }
+        let displayed_node_id = node_indices
+            .iter()
+            .copied()
+            .map(|n| {
+                (
+                    n,
+                    saved_graph.add_node(format!("{}", self.unsafe_get_node_name(n))),
+                )
+            })
+            .collect::<HashMap<_, _>>();
+        let node_from_displayed = displayed_node_id
+            .iter()
+            .map(|x| (x.1, x.0))
+            .collect::<HashMap<_, _>>();
+
         for r in self.equations.iter() {
             let has_unknown_position = r.related_nodes().any(|n| self.get_position(n).is_none());
             if !has_unknown_position {
@@ -290,21 +510,29 @@ impl<'t> CoordGraph<'t> {
             let between_node = saved_graph.add_node(format!("+{:?},{:?}=0", r.free[0], r.free[1]));
 
             for (n, coef) in &r.coefficients {
-                saved_graph.add_edge(between_node, *n, format!("{:?}", coef));
+                let n = displayed_node_id.get(&n).copied().unwrap();
+                saved_graph.add_edge(between_node, n, format!("{:?}", coef));
             }
         }
         let get_node_attrs = |_, (b, label): (NodeIndex, &String)| {
-            if label.starts_with("+") {
-                format!(
-                    r##"style="filled"; fillcolor="#eaeaea"; fontcolor="#fff" label="{label}""##
-                )
-            } else if let Some(_) = self.get_position(b) {
-                format!(
-                    r##"label="{}"; style="filled"; fillcolor="#1e1e1e"; fontcolor="#ffffff" "##,
-                    label
-                )
+            if let Some(b) = node_from_displayed.get(&b) {
+                let b = **b;
+                if let Some(_) = self.get_position(b) {
+                    format!(
+                        r##"label="{}"; style="filled"; fillcolor="#1e1e1e"; fontcolor="#ffffff" "##,
+                        label
+                    )
+                } else {
+                    format!(r#"label="{}""#, label)
+                }
             } else {
-                format!(r#"label="{}""#, label)
+                if label.starts_with("+") {
+                    format!(
+                        r##"style="filled"; fillcolor="#eaeaea"; fontcolor="#fff" label="{label}""##
+                    )
+                } else {
+                    format!(r#"label="{}""#, label)
+                }
             }
         };
 
@@ -315,80 +543,6 @@ impl<'t> CoordGraph<'t> {
             &get_node_attrs,
         );
         std::fs::write(dot_path, format!("{dot}")).unwrap()
-    }
-
-    fn infer_between_relations(&mut self) -> usize {
-        // let betweens = self
-        //     .equations
-        //     .iter()
-        //     .filter_map(|x| match x {
-        //         Equation::Linear2 {
-        //             c: a_ka_plus_b_kb,
-        //             a,
-        //             b,
-        //             ka,
-        //             kb,
-        //         } => Some((*a_ka_plus_b_kb, *a, *b, *ka, *kb)),
-        //         _ => None,
-        //     })
-        //     .collect_vec();
-
-        // for [(ps, pa, pb, pka, pkb), (ns, na, nb, nka, nkb)] in
-        //     betweens.iter().copied().array_combinations::<2>()
-        // {
-        //     if ps == ns && pa == na && pb == nb && pka == nka && pkb == nkb {
-        //         added += self.add_equal(ps, ns);
-        //         continue;
-        //     }
-        //     if ps == ns && pa == nb && pb == na && pka == nkb && pkb == nka {
-        //         added += self.add_equal(ps, ns);
-        //         continue;
-        //     }
-        //     assert_ne!(ps, pa);
-        //     assert_ne!(ps, pb);
-        //     assert_ne!(pa, pb);
-        //     assert_ne!(ns, na);
-        //     assert_ne!(ns, nb);
-        //     assert_ne!(na, nb);
-        // }
-
-        0
-    }
-
-    fn infer_distance_relations(&mut self) -> usize {
-        // let distances = self
-        //     .equations
-        //     .iter()
-        //     .filter_map(|x| match x {
-        //         Equation::Difference { a, b, a_minus_b } => Some((a, b, a_minus_b)),
-        //         _ => None,
-        //     })
-        //     .collect_vec();
-
-        // for [(pa, pb, pa_minus_b), (na, nb, na_minus_b)] in
-        //     distances.iter().copied().array_combinations()
-        // {
-        //     if pa == na {
-        //         added += self.add_symmetric_from(nb, pb, pa_minus_b - na_minus_b);
-        //     }
-        //     if pa == nb {
-        //         added += self.add_symmetric_from(na, pb, pa_minus_b + na_minus_b);
-        //     }
-        //     if pb == na {
-        //         added += self.add_symmetric_from(pa, nb, na_minus_b + pa_minus_b);
-        //     }
-        //     if pb == nb {
-        //         added += self.add_symmetric_from(pa, na, pa_minus_b - na_minus_b);
-        //     }
-        // }
-
-        // for (a, b, a_minus_b) in &distances {
-        //     added += self.add_from(*b, *a, -a_minus_b) as usize;
-        // }
-        0
-    }
-    fn infer_relations(&mut self) -> usize {
-        self.infer_between_relations() + self.infer_distance_relations()
     }
 }
 
@@ -498,12 +652,17 @@ fn parse_graph(file_content: &str) -> winnow::Result<CoordGraph<'_>> {
         }
     }
 
-    Ok(CoordGraph {
+    let mut res = CoordGraph {
         graph,
         node_id_by_name,
         equations,
         calculating: Default::default(),
-    })
+        related_equations: Default::default(),
+    };
+
+    res.recalculated_related_equations();
+
+    Ok(res)
 }
 
 #[derive(Debug, Clone, Eq)]
@@ -512,14 +671,43 @@ struct Equation {
     coefficients: Vec<(NodeIndex, Rat)>,
 }
 
+impl std::cmp::Ord for Equation {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        for (a, b) in self
+            .coefficients
+            .iter()
+            .copied()
+            .zip(other.coefficients.iter().copied())
+        {
+            if a.0 != b.0 {
+                return a.0.cmp(&b.0);
+            }
+            if a.1 != b.1 {
+                return a.1.cmp(&b.1);
+            }
+        }
+
+        self.coefficients
+            .len()
+            .cmp(&other.coefficients.len())
+            .then_with(|| self.free.cmp(&other.free))
+    }
+}
+impl std::cmp::PartialOrd for Equation {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
 impl Equation {
     fn print(&self, graph: &InnerGraph) {
-        print!("0 = ");
+        print!("0 =");
         if self.free != [rat!(0); 2] {
-            print!("{:?},{:?}", self.free[0], self.free[1]);
+            print!(" {:?},{:?}", self.free[0], self.free[1]);
         }
         for (i, (n, c)) in self.coefficients.iter().copied().enumerate() {
-            if self.free != [rat!(0); 2] || i > 0 {
+            let should_print_sign = self.free != [rat!(0); 2] || i > 0 || c < rat!(0);
+            if should_print_sign {
                 if c > rat!(0) {
                     print!(" + ");
                 } else {
@@ -528,6 +716,9 @@ impl Equation {
             }
             let pos_c = if c > rat!(0) { c } else { c * rat!(-1) };
             if pos_c == rat!(1) {
+                if !should_print_sign {
+                    print!(" ");
+                }
                 print!("{}", graph.node_weight(n).unwrap().names.first().unwrap());
             } else {
                 print!(
@@ -590,6 +781,16 @@ impl Equation {
                 *c /= min_coef;
             }
             self.free = self.free.map(|x| x / min_coef);
+        }
+    }
+
+    fn rename(&mut self, old_name: NodeIndex, new_name: NodeIndex) -> bool {
+        if let Some((n, _)) = self.coefficients.iter_mut().find(|x| x.0 == old_name) {
+            *n = new_name;
+            self.normalize();
+            true
+        } else {
+            false
         }
     }
 }
