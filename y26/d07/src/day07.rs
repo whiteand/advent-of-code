@@ -1,55 +1,41 @@
-use std::cmp::Ordering;
-use std::collections::{HashMap, HashSet};
-
 use advent_utils::glam::{IVec2, Vec2};
+use petgraph::Graph;
+use petgraph::dot::{Config, Dot};
+use std::collections::{HashMap, HashSet};
+use std::str::FromStr;
 
-use advent_utils::rand::Rng;
 use advent_utils::winnow;
-use itertools::Itertools;
+use itertools::{Either, Itertools};
 use petgraph::graph::NodeIndex;
 use petgraph::visit::EdgeRef;
 
-#[derive(Debug, Eq, Copy, Clone)]
-enum Position {
-    At(IVec2),
-    IsBetween(NodeIndex, NodeIndex),
+#[tracing::instrument(skip(file_content))]
+pub fn part1(file_content: &str) -> String {
+    let mut graph = parse_graph(file_content).unwrap();
+    let position = graph
+        .calculate_position(graph.get_node_index_by_name("SHOVEL").unwrap())
+        .unwrap();
+    format!("{},{}", position.x, position.y)
 }
 
-fn next_pos(cur: Vec2, target: Vec2, step: f32) -> Vec2 {
-    cur + (target - cur) * step
-}
+#[tracing::instrument(skip(file_content))]
+pub fn part2(file_content: &str) -> String {
+    let mut graph = parse_graph(file_content).unwrap();
 
-impl PartialEq for Position {
-    fn eq(&self, other: &Self) -> bool {
-        match (self, other) {
-            (Self::At(l0), Self::At(r0)) => l0 == r0,
-            (Self::IsBetween(l0, l1), Self::IsBetween(r0, r1)) => {
-                (l0 == r0 && l1 == r1) || (l0 == r1 && l1 == r0)
-            }
-            _ => false,
-        }
+    graph.infer_relations();
+    for n in graph.graph.node_indices() {
+        graph.calculate_position(n);
     }
-}
 
-impl std::cmp::PartialOrd for Position {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        if self == other {
-            return Some(Ordering::Equal);
-        }
-        match (self, other) {
-            (Position::At(_), Position::IsBetween(_, _)) => Some(Ordering::Less),
-            (Position::IsBetween(_, _), Position::At(_)) => Some(Ordering::Greater),
-            _ => None,
-        }
-    }
-}
-
-impl std::fmt::Display for Position {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Position::At(v) => write!(f, "{},{}", v.x, v.y),
-            Position::IsBetween(a, b) => write!(f, "(${a:?} <-> ${b:?})"),
-        }
+    let position = graph.get_position(graph.get_node_index_by_name("X").unwrap());
+    let path = std::path::PathBuf::from_str("graph.svg").unwrap();
+    let dot_path = std::path::PathBuf::from_str("graph.dot").unwrap();
+    // graph.render_into(path.as_path()).unwrap();
+    graph.save_as_dot(dot_path.as_path());
+    if let Some(position) = position {
+        format!("{},{}", position.x, position.y)
+    } else {
+        "".to_owned()
     }
 }
 
@@ -61,8 +47,8 @@ struct Node<'t> {
 impl std::fmt::Display for Node<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}", self.name)?;
-        for p in &self.position {
-            write!(f, "at {p:?}")?;
+        if let Some(p) = self.position {
+            write!(f, "at {},{}", p.x, p.y)?;
         }
 
         Ok(())
@@ -77,19 +63,19 @@ struct CoordGraph<'t> {
 }
 
 impl<'t> CoordGraph<'t> {
-    fn get_position_by_name(&mut self, name: &str) -> Option<IVec2> {
+    fn calculate_position_by_name(&mut self, name: &str) -> Option<IVec2> {
         let node_id = self.get_node_index_by_name(name)?;
-        self.get_position(node_id)
+        self.calculate_position(node_id)
     }
 
     fn get_node_name(&self, index: NodeIndex) -> &str {
         self.graph.node_weight(index).unwrap().name
     }
 
-    fn get_position(&mut self, node_index: NodeIndex) -> Option<IVec2> {
+    fn calculate_position(&mut self, node_index: NodeIndex) -> Option<IVec2> {
         // println!("Searching for {}", self.get_node_name(node_index));
 
-        if let Some(p) = self.graph.node_weight(node_index).and_then(|x| x.position) {
+        if let Some(p) = self.get_position(node_index) {
             return Some(p);
         }
 
@@ -100,14 +86,12 @@ impl<'t> CoordGraph<'t> {
                     None
                 } else {
                     self.calculating.insert(ind);
-                    let res = self.get_position(ind);
+                    let res = self.calculate_position(ind);
                     self.calculating.remove(&ind);
                     res
                 }
             }};
         }
-
-        self.get_restrictions(node_index);
 
         for r in self.get_restrictions(node_index).collect_vec() {
             match r {
@@ -134,10 +118,29 @@ impl<'t> CoordGraph<'t> {
                         unreachable!();
                     }
                     if a == node_index {
-                        continue;
+                        let Some(middle_pos) = find_pos!(middle) else {
+                            continue;
+                        };
+                        let Some(b_pos) = find_pos!(b) else {
+                            continue;
+                        };
+
+                        // middle_pos * 2 -  b_pos = a_pos
+                        let pos = middle_pos * 2 - b_pos;
+                        self.set_pos(node_index, pos);
+                        return Some(pos);
                     }
                     if b == node_index {
-                        continue;
+                        let Some(middle_pos) = find_pos!(middle) else {
+                            continue;
+                        };
+                        let Some(a_pos) = find_pos!(a) else {
+                            continue;
+                        };
+
+                        let pos = middle_pos * 2 - a_pos;
+                        self.set_pos(node_index, pos);
+                        return Some(pos);
                     }
                     if middle == node_index {
                         let Some(a_pos) = find_pos!(a) else {
@@ -156,14 +159,18 @@ impl<'t> CoordGraph<'t> {
 
         None
     }
+    fn get_position(&self, node_index: NodeIndex) -> Option<IVec2> {
+        if let Some(p) = self.graph.node_weight(node_index).and_then(|x| x.position) {
+            return Some(p);
+        }
+        None
+    }
 
     fn get_restrictions(&self, node_index: NodeIndex) -> impl Iterator<Item = Restriction> {
-        self.restrictions.iter().copied().filter(move |x| match x {
-            Restriction::Difference { a, b, .. } => *a == node_index || *b == node_index,
-            Restriction::InBetween { middle, a, b } => {
-                *a == node_index || *b == node_index || *middle == node_index
-            }
-        })
+        self.restrictions
+            .iter()
+            .copied()
+            .filter(move |x| x.related_nodes().contains(&node_index))
     }
 
     fn set_pos(&mut self, node_index: NodeIndex, pos: IVec2) {
@@ -188,115 +195,6 @@ impl<'t> CoordGraph<'t> {
     //     println!("Failed to find position of \"{name}\"");
     // }
 
-    fn infer_relations(&mut self) -> usize {
-        let mut added = 0;
-
-        let mut betweens = self
-            .restrictions
-            .iter()
-            .copied()
-            .filter_map(|r| match r {
-                Restriction::InBetween { middle, a, b } => Some((middle, a, b)),
-                _ => None,
-            })
-            .collect_vec();
-
-        betweens.sort_by_key(|x| (x.1, x.2));
-
-        for [(prev_p, prev_a, prev_b), (next_p, next_a, next_b)] in
-            betweens.iter().copied().array_combinations::<2>()
-        {
-            if prev_p != next_p && prev_a == next_a && prev_b == next_b {
-                let inc = self.add_equal(prev_p, next_p);
-                added += inc;
-                if inc > 0 {
-                    println!(
-                        "{} and {} are both between {} and {} => {} = {}",
-                        self.get_node_name(prev_p),
-                        self.get_node_name(next_p),
-                        self.get_node_name(next_a),
-                        self.get_node_name(next_b),
-                        self.get_node_name(prev_p),
-                        self.get_node_name(next_p)
-                    );
-                }
-            }
-            if prev_p == next_p {
-                for (cond, eq1, eq2) in [
-                    (prev_a == next_a, prev_b, next_b),
-                    (prev_b == next_b, prev_a, next_a),
-                    (prev_b == next_a, prev_a, next_b),
-                    (prev_a == next_b, prev_b, next_a),
-                ] {
-                    if cond {
-                        let inc = self.add_equal(eq1, eq2);
-                        added += inc;
-                        if inc > 0 {
-                            println!(
-                                "{} is between ({},{}) and ({}, {}) => {} == {}",
-                                self.get_node_name(prev_p),
-                                self.get_node_name(prev_a),
-                                self.get_node_name(prev_b),
-                                self.get_node_name(next_a),
-                                self.get_node_name(next_b),
-                                self.get_node_name(eq1),
-                                self.get_node_name(eq2),
-                            );
-                        }
-                    }
-                }
-            }
-        }
-
-        let arrows = self
-            .graph
-            .node_indices()
-            .flat_map(|node_index| {
-                self.graph
-                    .edges_directed(node_index, petgraph::Direction::Outgoing)
-                    .map(move |e| (node_index, e.target(), *e.weight()))
-            })
-            .collect_vec();
-
-        for (a, from, distance) in &arrows {
-            added += self.add_from(*from, *a, -distance) as usize;
-        }
-
-        added
-    }
-
-    fn add_equal(&mut self, first: NodeIndex, second: NodeIndex) -> usize {
-        let mut added = 0;
-        added += self.add_from(first, second, IVec2::ZERO) as usize;
-        added += self.add_from(second, first, IVec2::ZERO) as usize;
-        added
-    }
-
-    fn add_from(&mut self, node_index: NodeIndex, from: NodeIndex, distance: IVec2) -> bool {
-        if let Some(edge) = self.graph.find_edge(node_index, from) {
-            let old_distance = self.graph.edge_weight(edge).copied().unwrap();
-            if old_distance == distance {
-                return false;
-            }
-            unreachable!()
-        }
-        self.graph.add_edge(node_index, from, distance);
-        true
-    }
-
-    fn add_between(&mut self, node_index: NodeIndex, a: NodeIndex, b: NodeIndex) -> bool {
-        let new_in_between = Restriction::InBetween {
-            middle: node_index,
-            a,
-            b,
-        };
-        if self.restrictions.contains(&new_in_between) {
-            return false;
-        }
-        self.restrictions.push(new_in_between);
-        true
-    }
-
     fn render_into(&mut self, svg_path: &std::path::Path) -> std::fmt::Result {
         use std::fmt::Write;
 
@@ -305,11 +203,14 @@ impl<'t> CoordGraph<'t> {
         let positions = self
             .graph
             .node_indices()
-            .filter_map(|node_index| self.get_position(node_index).map(|pos| (node_index, pos)))
+            .filter_map(|node_index| {
+                self.calculate_position(node_index)
+                    .map(|pos| (node_index, pos))
+            })
             .collect_vec();
 
-        let mut max_pos = IVec2::splat(i32::MAX);
-        let mut min_pos = IVec2::splat(i32::MIN);
+        let mut max_pos = IVec2::splat(i32::MIN);
+        let mut min_pos = IVec2::splat(i32::MAX);
         for (_, p) in &positions {
             max_pos = max_pos.max(*p);
             min_pos = min_pos.min(*p);
@@ -320,10 +221,15 @@ impl<'t> CoordGraph<'t> {
         write!(
             svg,
             r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{}" height="{}" viewBox="{} {} {} {}">"#,
-            svg_size.x, svg_size.y, min_pos.x, min_pos.y, max_pos.x, max_pos.y,
+            svg_size.x,
+            svg_size.y,
+            min_pos.x - 20,
+            min_pos.y - 20,
+            max_pos.x + 20,
+            max_pos.y + 20,
         )?;
 
-        if let Some(pos) = self.get_position(self.get_node_index_by_name("X").unwrap()) {
+        if let Some(pos) = self.calculate_position(self.get_node_index_by_name("X").unwrap()) {
             write!(
                 svg,
                 r#"<text x="{}" y="{}" font-size="1000">{}, {}</text>"#,
@@ -346,8 +252,29 @@ impl<'t> CoordGraph<'t> {
                 pos.x,
                 pos.y
             )?;
-            writeln!(svg, r#"<circle fill="black" r="100" />"#)?;
+            writeln!(svg, r#"<circle fill="black" r="20" />"#)?;
             writeln!(svg, r#"</g>"#)?;
+        }
+
+        let mut i = 0;
+        macro_rules! print_svg {
+            ($($arg:tt)*) => {{
+                writeln!(
+                    svg,
+                    r#"<text x="{}" y="{}" font-size="100">{}</text>"#,
+                    min_pos.x + 100,
+                    min_pos.y + i * 100 + 100,
+                    format!($($arg)*),
+                )?;
+                i += 1;
+            }};
+        }
+        for n in self.graph.node_indices() {
+            if self.calculate_position(n).is_some() {
+                continue;
+            }
+            print_svg!("{}", self.get_node_name(n));
+            i += 1;
         }
 
         write!(svg, "</svg>")?;
@@ -355,6 +282,150 @@ impl<'t> CoordGraph<'t> {
         std::fs::write(svg_path, svg).unwrap();
 
         Ok(())
+    }
+
+    fn save_as_dot(&mut self, dot_path: &std::path::Path) {
+        let mut saved_graph = petgraph::graph::DiGraph::<String, String>::new();
+
+        for n in self.graph.node_indices() {
+            self.calculate_position(n);
+        }
+        for n in self.graph.node_indices() {
+            saved_graph.add_node(format!("{}", self.get_node_name(n)));
+        }
+        for r in self.restrictions.iter().copied().collect_vec() {
+            let has_unknown_position = r.related_nodes().any(|n| self.get_position(n).is_none());
+            if !has_unknown_position {
+                continue;
+            }
+            match r {
+                Restriction::Difference { a, b, a_minus_b } => {
+                    saved_graph.add_edge(a, b, format!("{},{}", a_minus_b.x, a_minus_b.y));
+                }
+                Restriction::InBetween { middle, a, b } => {
+                    let between_node = saved_graph.add_node(format!("between"));
+                    saved_graph.add_edge(middle, between_node, format!(""));
+                    saved_graph.add_edge(between_node, a, format!(""));
+                    saved_graph.add_edge(between_node, b, format!(""));
+                }
+            }
+        }
+        let get_node_attrs = |_, (b, label)| {
+            if label == "between" {
+                format!(r##"style="filled"; fillcolor="#eaeaea"; fontcolor="#fff" label="<->""##)
+            } else if let Some(_) = self.get_position(b) {
+                format!(
+                    r##"label="{}"; style="filled"; fillcolor="#1e1e1e"; fontcolor="#ffffff" "##,
+                    label
+                )
+            } else {
+                format!(r#"label="{}""#, label)
+            }
+        };
+
+        let dot = Dot::with_attr_getters(
+            &saved_graph,
+            &[Config::NodeNoLabel],
+            &|_, _| String::new(),
+            &get_node_attrs,
+        );
+        std::fs::write(dot_path, format!("{dot}")).unwrap()
+    }
+
+    fn infer_relations(&mut self) -> usize {
+        let mut added = 0;
+
+        let betweens = self
+            .restrictions
+            .iter()
+            .filter_map(|x| match x {
+                Restriction::InBetween { middle, a, b } => Some((*middle, *a, *b)),
+                _ => None,
+            })
+            .collect_vec();
+
+        for [r1, r2] in betweens.iter().copied().array_combinations::<2>() {
+            match (r1, r2) {
+                ((prev_p, prev_a, prev_b), (next_p, next_a, next_b)) => {
+                    if prev_p != next_p && prev_a == next_a && prev_b == next_b {
+                        let inc = self.add_equal(prev_p, next_p);
+                        added += inc;
+                        if inc > 0 {
+                            // println!(
+                            //     "{} and {} are both between {} and {} => {} = {}",
+                            //     self.get_node_name(prev_p),
+                            //     self.get_node_name(next_p),
+                            //     self.get_node_name(next_a),
+                            //     self.get_node_name(next_b),
+                            //     self.get_node_name(prev_p),
+                            //     self.get_node_name(next_p)
+                            // );
+                        }
+                    }
+                    if prev_p == next_p {
+                        for (cond, eq1, eq2) in [
+                            (prev_a == next_a, prev_b, next_b),
+                            (prev_b == next_b, prev_a, next_a),
+                            (prev_b == next_a, prev_a, next_b),
+                            (prev_a == next_b, prev_b, next_a),
+                        ] {
+                            if cond {
+                                let inc = self.add_equal(eq1, eq2);
+                                added += inc;
+                                if inc > 0 {
+                                    // println!(
+                                    //     "{} is between ({},{}) and ({}, {}) => {} == {}",
+                                    //     self.get_node_name(prev_p),
+                                    //     self.get_node_name(prev_a),
+                                    //     self.get_node_name(prev_b),
+                                    //     self.get_node_name(next_a),
+                                    //     self.get_node_name(next_b),
+                                    //     self.get_node_name(eq1),
+                                    //     self.get_node_name(eq2),
+                                    // );
+                                }
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        let distances = self
+            .restrictions
+            .iter()
+            .copied()
+            .filter_map(|x| match x {
+                Restriction::Difference { a, b, a_minus_b } => Some((a, b, a_minus_b)),
+                _ => None,
+            })
+            .collect_vec();
+
+        for (a, b, a_minus_b) in &distances {
+            added += self.add_from(*b, *a, -a_minus_b) as usize;
+        }
+
+        added
+    }
+
+    fn add_equal(&mut self, a: NodeIndex, b: NodeIndex) -> usize {
+        self.add_symmetric_from(a, b, IVec2::ZERO)
+    }
+    fn add_symmetric_from(&mut self, a: NodeIndex, b: NodeIndex, a_minus_b: IVec2) -> usize {
+        let mut added = 0;
+        added += self.add_from(a, b, a_minus_b) as usize;
+        added += self.add_from(b, a, -a_minus_b) as usize;
+        added
+    }
+
+    fn add_from(&mut self, a: NodeIndex, b: NodeIndex, a_minus_b: IVec2) -> bool {
+        let restriction = Restriction::Difference { a, b, a_minus_b };
+        if self.restrictions.contains(&restriction) {
+            return false;
+        }
+        self.restrictions.push(restriction);
+        true
     }
 }
 
@@ -479,12 +550,6 @@ fn parse_graph(file_content: &str) -> winnow::Result<CoordGraph<'_>> {
     })
 }
 
-#[tracing::instrument(skip(file_content))]
-pub fn part1(file_content: &str) -> String {
-    let mut graph = parse_graph(file_content).unwrap();
-    let position = graph.get_position_by_name("SHOVEL").unwrap();
-    format!("{},{}", position.x, position.y)
-}
 #[derive(Debug, Clone, Copy, Eq)]
 enum Restriction {
     Difference {
@@ -497,6 +562,15 @@ enum Restriction {
         a: NodeIndex,
         b: NodeIndex,
     },
+}
+
+impl Restriction {
+    fn related_nodes(self) -> impl Iterator<Item = NodeIndex> {
+        match self {
+            Restriction::Difference { a, b, .. } => Either::Right([a, b].into_iter()),
+            Restriction::InBetween { middle, a, b } => Either::Left([a, b, middle].into_iter()),
+        }
+    }
 }
 
 impl std::cmp::PartialEq for Restriction {
@@ -532,13 +606,6 @@ impl std::cmp::PartialEq for Restriction {
             _ => false,
         }
     }
-}
-
-#[tracing::instrument(skip(file_content))]
-pub fn part2(file_content: &str) -> String {
-    let mut graph = parse_graph(file_content).unwrap();
-
-    "".to_string()
 }
 
 #[cfg(test)]
