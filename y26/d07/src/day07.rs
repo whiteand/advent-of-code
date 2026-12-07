@@ -387,8 +387,13 @@ impl<'t> CoordGraph<'t> {
         for [(ps, pa, pb, pka, pkb), (ns, na, nb, nka, nkb)] in
             betweens.iter().copied().array_combinations::<2>()
         {
-            // ps = pka * pa + pkb * pb
-            // ns = nka * na + nkb * nb
+            //    ps          pa         pb      ns         na         nb
+            // 1 * ps - pka * pa - pkb * pb     + 0        + 0        + 0 = 0
+            //   + 0         + 0        + 0  1 * ns - nka * na - nkb * nb = 0
+            let coefs = [
+                [rat!(1), -pka, -pkb, rat!(0), rat!(0), rat!(0)],
+                [rat!(0), rat!(0), rat!(0), rat!(1), -nka, -nkb],
+            ];
 
             if ps == ns {
                 // pka * pa + pkb * pb = nka * na + nkb * nb
@@ -450,18 +455,205 @@ impl<'t> CoordGraph<'t> {
                     }
                 }
                 // pka * pa + pkb * pb = nka * na + nkb * nb
-                // if pb == na {}
-                // if pb == nb {}
-                // if na == nb {}
+                if pb == na {
+                    // pb = x
+                    // pka * pa + pkb * x = nka * x + nkb * nb
+                    assert_eq!(pkb, nka);
+                    // pka * pa  = nkb * nb
+                    assert_eq!(pka, nkb);
+                    added += self.add_equal(pa, nb);
+                }
+                // pka * pa + pkb * pb = nka * na + nkb * nb
+                if pb == nb {
+                    // pb = x
+                    // pka * pa + pkb * x = nka * na + nkb * x
+                    assert_eq!(pkb, nkb);
+                    // pka * pa = nka * na
+                    assert_eq!(pka, nka);
+                    added += self.add_equal(pa, na);
+                }
+                // pka * pa + pkb * pb = nka * na + nkb * nb
+                if na == nb {
+                    // pa = x
+                    // pka * x + pkb * pb = nka * na + nkb * x
+                    assert_eq!(pka, nkb);
+                    // pkb * pb = nka * na
+                    assert_eq!(pkb, nka);
+                    added += self.add_equal(pb, na);
+                }
             }
-            // if ps == na {}
-            // if ps == nb {}
-            // if pa == ns {}
-            // if pa == na {}
-            // if pa == nb {}
-            // if pb == ns {}
-            // if pb == na {}
-            // if pb == nb {}
+            // ps = pka * pa + pkb * pb
+            // ns = nka * na + nkb * nb
+            if ps == na {
+                // ns = nka * (pka * pa + pkb * pb) + nkb * nb
+                if ns == pa {
+                    todo!();
+                    // x = nka * (pka * x + pkb * pb) + nkb * nb
+                }
+                // ns = nka * (pka * pa + pkb * pb) + nkb * nb
+                if ns == pb {
+                    todo!();
+                }
+                // ns = nka * (pka * pa + pkb * pb) + nkb * nb
+                if ns == nb {
+                    todo!();
+                }
+                // ns = nka * (pka * pa + pkb * pb) + nkb * nb
+                if pa == pb {
+                    todo!();
+                }
+                // ns = nka * (pka * pa + pkb * pb) + nkb * nb
+                if pa == nb {
+                    todo!();
+                }
+                // ns = nka * (pka * pa + pkb * pb) + nkb * nb
+                if pb == nb {
+                    todo!()
+                }
+            }
+            // ps = pka * pa + pkb * pb
+            // ns = nka * na + nkb * nb
+            if ps == nb {
+                // ps = x
+                // ns = nka * na + nkb * (pka * pa + pkb * pb)
+                if ns == na {
+                    todo!()
+                }
+                if ns == pa {
+                    todo!()
+                }
+                if ns == pb {
+                    todo!()
+                }
+                if na == pa {
+                    todo!()
+                }
+                if na == pb {
+                    todo!()
+                }
+                if pa == pb {
+                    todo!()
+                }
+            }
+            // ps = pka * pa + pkb * pb
+            // ns = nka * na + nkb * nb
+            if pa == ns {
+                // pa = x
+                // ps = pka * (nka * na + nkb * nb) + pkb * pb
+                if ps == na {
+                    todo!()
+                }
+                if ps == nb {
+                    todo!()
+                }
+                if ps == pb {
+                    todo!()
+                }
+                if na == nb {
+                    todo!()
+                }
+                if na == pb {
+                    todo!()
+                }
+                if nb == pb {
+                    todo!()
+                }
+            }
+            // ps = pka * pa + pkb * pb
+            // ns = nka * na + nkb * nb
+            if pa == na {
+                // pa = x
+                // ps = pka * x + pkb * pb
+                // ns = nka * x + nkb * nb
+                // ps - ns = (pka - nka) * x + (pkb - nkb) * pb
+                if ps == ns {
+                    // (nka - pka) * x = (pkb - nkb) * pb
+                    assert_eq!(nka - pka, pkb - nkb);
+                    added += self.add_equal(pa, pb);
+                } else if pka == nka {
+                    // ps - ns = (pkb - nkb) * pb
+                    assert_eq!(pkb, nkb);
+                    added += self.add_equal(ps, ns);
+                } else {
+                    todo!();
+                }
+            }
+            if pa == nb {
+                // pa = x
+                // ps = pka * x + pkb * pb
+                // ns = nkb * x + nka * na
+                // ps - ns = (pka - nkb) * x + (pkb - nka) * pb
+                if ps == ns {
+                    // 0 = (pka - nkb) * x + (pkb - nka) * pb
+                    assert_eq!(pka - nkb, pkb - nka);
+                    added += self.add_equal(pa, pb);
+                } else if pka == nkb {
+                    // ps - ns = (pkb - nka) * pb
+                    assert_eq!(pkb, nka);
+                    added += self.add_equal(ps, ns);
+                } else {
+                    todo!();
+                }
+            }
+            if pb == ns {
+                // pb = x
+                // ps = pka * pa + pkb * (nka * na + nkb * nb)
+                if ps == pa {
+                    todo!()
+                }
+                if ps == na {
+                    todo!()
+                }
+                if ps == nb {
+                    todo!()
+                }
+                if pa == na {
+                    todo!()
+                }
+                if pa == nb {
+                    todo!()
+                }
+                if na == nb {
+                    todo!()
+                }
+                // Introduce 3 variable sum
+            }
+
+            if pb == na {
+                // pb = x
+                // ps = pka * pa + pkb * x
+                // ns = nka * x + nkb * nb
+                if pa == nb {
+                    // pa = y
+                    // ps = pkb * x + pka * y
+                    // ns = nka * x + nkb * y
+                    // ps - ns = (pkb - nka) * x + (pka - nkb) * y
+                    assert_eq!(pkb, nka);
+                    // ps - ns = (pka - nkb) * y
+                    assert_eq!(pka, nkb);
+                    added += self.add_equal(ps, ns)
+                } else if ps == ns {
+                    // ps = y
+                    // y = pka * pa + pkb * x
+                    // y = nka * x + nkb * nb
+                    // pka * pa + pkb * x == nka * x + nkb * nb
+                    assert_eq!(pkb, nka);
+                    // pka * pa == nkb * nb
+                    assert_eq!(pka, nkb);
+                    added += self.add_equal(pa, nb);
+                } else {
+                    // TODO: Handle case
+                    // dbg!(ps, pkb, pka, pa, ns, nka, nkb, nb);
+                    // todo!();
+                    // assert_ne!(pa, nb)
+                }
+            }
+
+            if pb == nb {
+                // pb = x
+                // ps = pka * pa + pkb * x
+                // ns = nka * na + nkb * x
+            }
         }
 
         let distances = self
