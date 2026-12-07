@@ -2,7 +2,6 @@ use std::io::Read;
 use tracing_subscriber::layer::SubscriberExt;
 use y26d07::{part1, part2};
 
-
 fn read_input() -> String {
     if let Some(x) = std::env::args().nth(1) {
         let file_path = std::env::current_dir().unwrap().join(x);
@@ -13,7 +12,6 @@ fn read_input() -> String {
         input
     }
 }
-
 
 fn main() {
     // let (chrome_layer, _guard) = tracing_chrome::ChromeLayerBuilder::new().build();
@@ -29,17 +27,17 @@ fn main() {
             .finish()
             .with(tracing_subscriber::EnvFilter::from_default_env()),
     );
-    
+
     // Read input either from file or stdin
     let input = read_input();
 
     let mut instant = std::time::Instant::now();
 
-    let result = part1(&input);
-    println!("Part 1: {}", result);
-    println!("Time: {:?}", instant.elapsed());
+    // let result = part1(&input);
+    // println!("Part 1: {}", result);
+    // println!("Time: {:?}", instant.elapsed());
 
-    println!();
+    // println!();
 
     instant = std::time::Instant::now();
     let result = part2(&input);
