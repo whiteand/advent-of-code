@@ -3684,6 +3684,7 @@ dependencies = [
  "advent_utils",
  "divan",
  "itertools 0.15.0",
+ "pathfinding",
  "petgraph",
  "rstest 0.28.0",
  "tracing",

@@ -63,9 +63,6 @@ where
         let vars = self.lefts[0].len();
         let eqs = self.rights.len();
 
-        if vars > eqs {
-            return Err(SolveError::IncompatibleLeftAndRight);
-        }
         for var_index in 0..vars {
             let Some(non_zero_row) = self
                 .lefts
@@ -102,6 +99,10 @@ where
                 self.sub_row(eq, var_index);
                 self.multiply_row(var_index, &k);
             }
+        }
+
+        if vars > eqs {
+            return Err(SolveError::IncompatibleLeftAndRight);
         }
         Ok(())
     }
