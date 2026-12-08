@@ -39,6 +39,8 @@ pub fn part2(file_content: &str) -> String {
             graph.rename(a, b);
             println!(" equations={}", graph.equations.len());
         }
+        let new_equations = graph.infer_transitive_distances();
+        graph.add_equations(new_equations);
     }
 
     let bbc_id = graph.get_node_index_by_name("BBC").unwrap();
@@ -213,146 +215,85 @@ impl<'t> CoordGraph<'t> {
         None
     }
 
-    fn is_transitive_duplicate(&self, a: NodeIndex, b: NodeIndex) -> bool {
-        //         PNKP is between DMGW and NRKRV
-        // DMGW is between BST and GVT
-        // GG is -147,-118 from WPRDRM
-        // KDRDDW is between RJCGDC and GG
-        // BFFC is +147,+118 from RJCGDC
-        // KH is between WPRDRM and BFFC
-        // BFFC is +147,+118 from RJCGDC
+    fn add_equations(&mut self, eqs: Vec<Equation>) -> usize {
+        let mut added = 0;
 
-        // KH = KDRDDW + (147,118)
-
-        if a == b {
-            return false;
+        for eq in eqs {
+            if self.equations.contains(&eq) {
+                continue;
+            }
+            self.equations.push(eq);
+            added += 1;
         }
-        // DMGW = a
-        // GG = m
-        // RJCGDC = n
-        // WPRDRM = k
-        // BFFC = t
-        // delta = 147,118
-        // KH = b
-        //
 
-        //
+        self.recalculated_related_equations();
+        added
+    }
 
-        let [a_eqs, b_eqs] = [a, b].map(|id| {
-            self.iter_equations_by_node_id(id)
-                .map(|(_, eq)| eq)
-                .filter(|eq| eq.coefficients.len() == 3 && eq.free == [Rat::ZERO; 2])
-                .collect_vec()
-        });
+    fn infer_transitive_distances(&self) -> Vec<Equation> {
+        let mut res = Vec::new();
 
-        for a_eq in &a_eqs {
-            let a_coef = a_eq.get_coefficient(a).unwrap();
-            let (m, m_coef) = a_eq
-                .coefficients
-                .iter()
-                .find(|x| x.0 != a)
-                .map(|x| (x.0, x.1))
-                .unwrap();
-            let (n, n_coef) = a_eq
-                .coefficients
-                .iter()
-                .find(|x| x.0 != a && x.0 != m)
-                .map(|x| (x.0, x.1))
-                .unwrap();
+        let possible_zero_eq = self
+            .equations
+            .iter()
+            .filter_map(|x| x.as_between())
+            .collect_vec();
 
-            //
+        for eq in possible_zero_eq {
+            let [(pa, a), (pb, b1), (pc, c1)] = eq;
+            for order in [
+                [0, 1, 2],
+                [0, 2, 1],
+                [1, 0, 2],
+                [1, 2, 0],
+                [2, 0, 1],
+                [2, 1, 0],
+            ] {
+                let [(pa, a), (pb, b1), (pc, c1)] = order.map(|i| eq[i]);
 
-            // a_coef * a + m_coef * m + n_coef * n = 0
-            // a + m_coef / a_coef * m + n_coef / a_coef * n = 0
-            // k = m + delta
-            // t = n + delta
-            // b + k_coef / b_coef * k + t_coef / b_coef * t = 0
+                let possible_one_eq = self
+                    .iter_equations_by_node_id(pb)
+                    .filter_map(|(_, e)| e.as_distance())
+                    .filter_map(|([(pf_or_pb, f1_or_b2), (pb_or_pf, b2_or_f1)], v0)| {
+                        if pf_or_pb == pb {
+                            return Some(([(pb_or_pf, b2_or_f1), (pf_or_pb, f1_or_b2)], v0));
+                        }
+                        if pb_or_pf == pb {
+                            return Some(([(pf_or_pb, f1_or_b2), (pb_or_pf, b2_or_f1)], v0));
+                        }
+                        unreachable!()
+                    })
+                    .collect_vec();
 
-            // b + k_coef / b_coef * m  + t_coef / b_coef * n + (k_coef / b_coef + t_coef / b_coef) * delta= 0
-            // a + m_coef / a_coef * m + n_coef / a_coef * n = 0
-            // (b-a) + (k_coef / b_coef  - m_coef / a_coef ) * m + (t_coef / b_coef  - n_coef / a_coef )* n + (k_coef / b_coef + t_coef / b_coef) * delta
-            // b = a | if
-            //       | k_coef / b_coef  - m_coef / a_coef = 0
-            //       | t_coef / b_coef  - n_coef / a_coef = 0
-            //       | k_coef / b_coef + t_coef / b_coef = 0 || delta = 0
-
-            for b_eq in &b_eqs {
-                let b_coef = b_eq.get_coefficient(b).unwrap();
-                let (k_or_t, k_or_t_coef) = b_eq
-                    .coefficients
-                    .iter()
-                    .find(|x| x.0 != b)
-                    .map(|x| (x.0, x.1))
-                    .unwrap();
-                let (t_or_k, t_or_k_coef) = b_eq
-                    .coefficients
-                    .iter()
-                    .find(|x| x.0 != b && x.0 != k_or_t)
-                    .map(|x| (x.0, x.1))
-                    .unwrap();
-
-                for (k, k_coef, t, t_coef) in [
-                    (k_or_t, k_or_t_coef, t_or_k, t_or_k_coef),
-                    (t_or_k, t_or_k_coef, k_or_t, k_or_t_coef),
-                ] {
-                    if k_coef / b_coef - m_coef / a_coef != rat!(0) {
-                        continue;
-                    }
-
-                    if t_coef / b_coef - n_coef / a_coef != rat!(0) {
-                        continue;
-                    }
-
-                    let [a_name, m_name, n_name, k_name, t_name, b_name] =
-                        [a, m, n, k, t, b].map(|id| self.get_node_name(id));
-
-                    let Some(dk) = self.get_distance_between(k, m) else {
-                        continue;
-                    };
-                    let Some(dt) = self.get_distance_between(t, n) else {
-                        continue;
-                    };
-                    if dk != dt {
-                        continue;
-                    }
-
-                    if a_name == Some("KH")
-                        && b_name == Some("DMGW")
-                        && n_name == Some("BFFC")
-                        && m_name == Some("WPRDRM")
-                        && k_name == Some("GG")
-                    {
-                        println!(
-                            "a = {:?}, m = {:?}, n = {:?}, k = {:?}, t= {:?}, b = {:?}, dk = {dk:?}, dt = {dt:?}",
-                            a_name, m_name, n_name, k_name, t_name, b_name,
-                        );
-                    }
-                    if k_coef + t_coef != rat!(0) && dk != [Rat::ZERO; 2] {
-                        dbg!(k_coef, t_coef);
-                        continue;
-                    }
-
-                    dbg!(a, b);
-                    println!("A ={a:?}, B= {b:?}");
-
-                    println!("A Equations:");
-                    for eq in a_eqs {
-                        eq.print(&self.graph);
-                        println!();
-                    }
-                    println!("B Equations:");
-                    for eq in b_eqs {
-                        eq.print(&self.graph);
-                        println!();
-                    }
-
-                    todo!();
+                for eq in possible_one_eq {
+                    let ([(pf, f1), (_, b2)], v0) = eq;
+                    dbg!(pa, a, pb, b1, pc, c1, pf, f1, b2, v0);
+                    todo!()
                 }
             }
         }
 
-        false
+        // (0) a*A + b1*B + c1*C = 0
+        // (1) f1*F + b2*B + <V0> = 0
+        // (2) e*E + f2*F + d*D = 0
+        // (3) d2*D + c2*C + <V1> = 0
+
+        // a = 2
+        // b1 = -1
+        // c1 = -1
+        // f1 = 1
+        // b2 = -1
+        // V0 = 147,118
+        // e = 2
+        // f2 = -1
+        // d = -1
+        // c2 = 1
+        // d2 = 1
+        // V1 = (-147,-118)
+
+        res
     }
+
     fn is_duplicate(&self, a: NodeIndex, b: NodeIndex) -> bool {
         if a == b {
             return false;
@@ -433,10 +374,6 @@ impl<'t> CoordGraph<'t> {
                 }
                 return true;
             }
-        }
-
-        if self.is_transitive_duplicate(a, b) {
-            return true;
         }
 
         // DMGW in the middle of GG and RJCGDC
@@ -892,6 +829,34 @@ impl std::cmp::PartialOrd for Equation {
 }
 
 impl Equation {
+    fn as_between(&self) -> Option<[(NodeIndex, Rat); 3]> {
+        if self.free != [Rat::ZERO; 2] {
+            return None;
+        }
+        if self.coefficients.len() != 3 {
+            return None;
+        }
+        let [a, b, c] = self.coefficients.as_slice() else {
+            unreachable!()
+        };
+
+        Some([(a.0, a.1), (b.0, b.1), (c.0, c.1)])
+    }
+
+    fn as_distance(&self) -> Option<([(NodeIndex, Rat); 2], [Rat; 2])> {
+        if self.free == [Rat::ZERO; 2] {
+            return None;
+        }
+        if self.coefficients.len() != 2 {
+            return None;
+        }
+        let [a, b] = self.coefficients.as_slice() else {
+            unreachable!()
+        };
+
+        Some(([(a.0, a.1), (b.0, b.1)], self.free))
+    }
+
     fn print(&self, graph: &InnerGraph) {
         print!("0 =");
         if self.free != [rat!(0); 2] {
@@ -936,6 +901,7 @@ impl Equation {
             vec![(a, rat!(1)), (b, rat!(-1))],
         )
     }
+
     fn new(free: [Rat; 2], coefficients: Vec<(NodeIndex, Rat)>) -> Self {
         let mut res = Self { free, coefficients };
         res.normalize();
