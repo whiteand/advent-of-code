@@ -55,10 +55,10 @@ pub fn part2(file_content: &str) -> String {
         graph.print_all_equations();
     }
 
-    if false {
-        let dot_path = std::path::PathBuf::from_str("graph.dot").unwrap();
-        graph.save_as_dot(dot_path.as_path());
-    }
+    // if false {
+    let dot_path = std::path::PathBuf::from_str("graph.dot").unwrap();
+    graph.save_as_dot(dot_path.as_path());
+    // }
 
     let position = graph.smart_calculation_by_name("X");
 
@@ -167,12 +167,16 @@ impl<'t> CoordGraph<'t> {
 
     fn solve_for(&self, node_index: NodeIndex) -> Option<[Rat; 2]> {
         let mut x_index = HashMap::new();
+        let mut node_index_by_var_index = HashMap::new();
 
         for n in pathfinding::prelude::dfs_reach(node_index, |&x| {
             self.iter_equations_by_node_id(x)
                 .flat_map(move |(_, eq)| eq.related_nodes().filter(move |y| *y != x))
         }) {
-            x_index.insert(n, x_index.len() * 2);
+            let ind = x_index.len() * 2;
+            x_index.insert(n, ind);
+            node_index_by_var_index.insert(ind, n);
+            node_index_by_var_index.insert(ind + 1, n);
         }
         let vars_len = x_index.len() * 2 + 1;
         let unit_var_index = vars_len - 1;
@@ -241,9 +245,8 @@ impl<'t> CoordGraph<'t> {
         .solve();
 
         let ind = x_index.get(&node_index).copied().unwrap();
-        if let Ok(_) = x {
-            return Some([rights[ind], rights[ind + 1]]);
-        } else {
+        if let Err(e) = x {
+            println!("{e:?}");
             println!("Equations: {}", lefts.len());
             println!("Vars: {}", vars_len);
             println!("X_var={}", ind);
@@ -252,13 +255,47 @@ impl<'t> CoordGraph<'t> {
                 &lefts,
                 rights,
                 (0..lefts.len()).filter(|i| {
-                    [ind, ind + 1, 2, 3]
+                    [ind, ind + 1, 2, 3, 1234]
                         .iter()
                         .any(|x| lefts[*i][*x] != rat!(0))
                 }),
             );
+
+            let mut rest_sum = [Rat::ZERO; 2];
+
+            for offset in [0, 1] {
+                for (i, left_v) in lefts[offset].iter().enumerate() {
+                    if i % 2 != offset || i == ind || i == ind + 1 || left_v.is_zero() {
+                        continue;
+                    }
+                    if i == unit_var_index {
+                        rest_sum[0] += *left_v;
+                        continue;
+                    }
+                    if i == unit_var_index + 1 {
+                        rest_sum[1] += *left_v;
+                        continue;
+                    }
+                    let another_node_index = node_index_by_var_index.get(&i).copied().unwrap();
+                    if let Some(pos) = self.get_position(another_node_index) {
+                        rest_sum[offset] += pos[offset] * *left_v;
+                        continue;
+                    } else {
+                        println!(
+                            "{} is undefined",
+                            self.get_node_name(another_node_index).unwrap()
+                        );
+                        continue;
+                    }
+                    dbg!(rest_sum, offset, i, left_v, node_index);
+
+                    todo!()
+                }
+            }
             return None;
         }
+
+        return Some([rights[ind], rights[ind + 1]]);
     }
 
     fn get_duplicate_pair(&self) -> impl Iterator<Item = (NodeIndex, NodeIndex)> {
@@ -1035,7 +1072,12 @@ impl<'t> CoordGraph<'t> {
             if !has_unknown_position {
                 continue;
             }
-            let between_node = saved_graph.add_node(format!("+{:?},{:?}=0", r.free[0], r.free[1]));
+            let between_node = saved_graph.add_node(format!("0",));
+
+            if r.free != [Rat::ZERO; 2] {
+                let shift_node = saved_graph.add_node(format!("{:?},{:?}", r.free[0], r.free[1]));
+                saved_graph.add_edge(between_node, shift_node, format!("1"));
+            }
 
             for (n, coef) in &r.coefficients {
                 let Some(n) = displayed_node_id.get(&n).copied() else {
@@ -1047,16 +1089,16 @@ impl<'t> CoordGraph<'t> {
         let get_node_attrs = |_, (b, label): (NodeIndex, &String)| {
             if let Some(b) = node_from_displayed.get(&b) {
                 let b = **b;
-                if let Some(_) = self.get_position(b) {
+                if let Some(p) = self.get_position(b) {
                     format!(
-                        r##"label="{}"; style="filled"; fillcolor="#1e1e1e"; fontcolor="#ffffff" "##,
-                        label
+                        r##"label="{} ({:?}, {:?})"; style="filled"; fillcolor="#1e1e1e"; fontcolor="#ffffff" "##,
+                        label, p[0], p[1]
                     )
                 } else {
                     format!(r#"label="{}""#, label)
                 }
             } else {
-                if label.starts_with("+") {
+                if label.starts_with("0") {
                     format!(
                         r##"style="filled"; fillcolor="#eaeaea"; fontcolor="#fff" label="{label}""##
                     )
@@ -1068,8 +1110,8 @@ impl<'t> CoordGraph<'t> {
 
         let dot = Dot::with_attr_getters(
             &saved_graph,
-            &[Config::NodeNoLabel],
-            &|_, _| String::new(),
+            &[],
+            &|_, e| format!(r##"label="{}"; minlen="4" "##, e.weight()),
             &get_node_attrs,
         );
         std::fs::write(dot_path, format!("{dot}")).unwrap()

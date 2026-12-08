@@ -63,6 +63,8 @@ where
         let vars = self.lefts[0].len();
         let eqs = self.rights.len();
 
+        let mut first_not_solved_var_index = None;
+
         for var_index in 0..vars {
             let Some(non_zero_row) = self
                 .lefts
@@ -72,7 +74,10 @@ where
                 .find(|(_, row)| !row[var_index].is_zero())
                 .map(|(i, _)| i)
             else {
-                return Err(SolveError::CannotSolveFor(var_index));
+                if first_not_solved_var_index.is_none() {
+                    first_not_solved_var_index = Some(var_index);
+                }
+                continue;
             };
             self.multiply_row(non_zero_row, &self.lefts[non_zero_row][var_index].reverse());
             self.swap_rows(var_index, non_zero_row);
@@ -88,9 +93,16 @@ where
             }
         }
 
-        for var_index in (0..vars).rev() {
+        // # # # # # # # #
+        // . # # # # # # #
+        // . . # # # # # #
+        // . . . # # # # #
+        // . . . . # # # #
+
+        for var_index in (0..vars.min(self.lefts.len())).rev() {
             for eq in (0..var_index).rev() {
-                let own_coef = self.lefts[eq][var_index];
+                let left = &self.lefts[eq];
+                let own_coef = left[var_index];
                 if own_coef.is_zero() {
                     continue;
                 }
@@ -103,6 +115,9 @@ where
 
         if vars > eqs {
             return Err(SolveError::IncompatibleLeftAndRight);
+        }
+        if let Some(ind) = first_not_solved_var_index {
+            return Err(SolveError::CannotSolveFor(ind));
         }
         Ok(())
     }
