@@ -36,7 +36,7 @@ fn main() {
     let result = part1(&input);
     println!(
         "Part 1: {} ({})",
-        &result,
+        result,
         if result == "15286,14726" {
             "correct"
         } else {
@@ -49,6 +49,14 @@ fn main() {
 
     instant = std::time::Instant::now();
     let result = part2(&input);
-    println!("Part 2: {}", result);
+    println!(
+        "Part 2: {} ({})",
+        result,
+        if result == "11719,14667" {
+            "correct"
+        } else {
+            "incorrect"
+        }
+    );
     println!("Time: {:?}", instant.elapsed());
 }
