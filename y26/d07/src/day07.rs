@@ -214,6 +214,16 @@ impl<'t> CoordGraph<'t> {
     }
 
     fn is_transitive_duplicate(&self, a: NodeIndex, b: NodeIndex) -> bool {
+        //         PNKP is between DMGW and NRKRV
+        // DMGW is between BST and GVT
+        // GG is -147,-118 from WPRDRM
+        // KDRDDW is between RJCGDC and GG
+        // BFFC is +147,+118 from RJCGDC
+        // KH is between WPRDRM and BFFC
+        // BFFC is +147,+118 from RJCGDC
+
+        // KH = KDRDDW + (147,118)
+
         if a == b {
             return false;
         }
