@@ -70,16 +70,9 @@ impl Cell {
 }
 
 fn other_directions(dirs: [IVec2; 2]) -> [IVec2; 2] {
-    let mut res = [IVec2::ZERO; 2];
-    let mut added = 0;
-    for d in NonDiagonal::directions() {
-        if dirs.contains(&d) {
-            continue;
-        }
-        res[added] = d;
-        added += 1;
-    }
-    res
+    NonDiagonal::directions_not_in(&dirs)
+        .collect_array()
+        .unwrap()
 }
 
 fn position_factor(v: IVec2) -> usize {

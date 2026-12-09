@@ -813,6 +813,19 @@ impl NonDiagonal {
     pub const fn directions() -> [IVec2; 4] {
         [IVec2::NEG_Y, IVec2::X, IVec2::Y, IVec2::NEG_X]
     }
+    // Returns all other directions that are absent from passed dirs
+    pub fn directions_not_in(dirs: &[IVec2]) -> impl Iterator<Item = IVec2> {
+        let mut res = [IVec2::ZERO; 4];
+        let mut added = 0;
+        for d in Self::directions() {
+            if dirs.contains(&d) {
+                continue;
+            }
+            res[added] = d;
+            added += 1;
+        }
+        res.into_iter().take(added)
+    }
 }
 
 impl NonDiagonal {
