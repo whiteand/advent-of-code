@@ -1,47 +1,34 @@
-// Seed: gsvckrtf
-// Password start: 1476
-// Password length: 16
-
-use advent_utils::nom::AsBytes;
-use itertools::Itertools;
-
 #[tracing::instrument(skip(file_content))]
 pub fn part1(file_content: &str) -> String {
-    let (seed, start, length) = parse(file_content).unwrap();
-    solve(seed, start, length)
+    solve(file_content, 0)
 }
 #[tracing::instrument(skip(file_content))]
 pub fn part2(file_content: &str) -> String {
-    let (seed, start, length) = parse(file_content).unwrap();
-    solve(seed, start + 100000000000000, length)
+    solve(file_content, 100000000000000)
 }
 #[tracing::instrument]
-pub fn solve(seed: &str, start: usize, length: usize) -> String {
+pub fn solve(file_content: &str, start_offset: usize) -> String {
+    let (seed, start, length) = parse(file_content).unwrap();
+    let start = start + start_offset;
     let seed = seed.as_bytes();
 
     String::from_utf8_lossy(
         &((start - 1)..(start - 1 + length))
-            .map(|i| get_source_index(seed.as_bytes(), i))
+            .map(|i| seed[get_source_index(seed.len(), i)])
             .collect::<Vec<_>>(),
     )
     .to_string()
 }
 
-fn get_source_index(seed: &[u8], mut i: usize) -> u8 {
+fn get_source_index(len: usize, mut i: usize) -> usize {
     loop {
-        if i < seed.len() {
-            return seed[i];
+        if i < len {
+            return i;
         }
-        let offset = i - seed.len();
+        let offset = i - len;
+        let n = ((offset * 8 + 1).isqrt() - 1) / 2;
 
-        for n in 0.. {
-            let expansion_start = n * (n + 1) / 2;
-            let expansion_end = (n + 1) * (n + 2) / 2;
-            if (expansion_start..expansion_end).contains(&offset) {
-                i = n * 2 + expansion_start - offset;
-                break;
-            }
-        }
+        i = n + n + n * (n + 1) / 2 - offset;
     }
 }
 
@@ -82,7 +69,7 @@ mod tests {
     }
     #[rstest]
     #[case::example(EXAMPLE, "edebcaac")]
-    #[case::actual(ACTUAL, "edebcaac")]
+    #[case::actual(ACTUAL, "trcksvgfttvcksvg")]
     fn test_part2(#[case] input: &str, #[case] expected: &str) {
         let _guard = tracing::subscriber::set_default(
             tracing_subscriber::FmtSubscriber::builder()

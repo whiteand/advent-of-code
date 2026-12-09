@@ -1,0 +1,20 @@
+with loop
+
+Timer precision: 41 ns
+y26d08    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  791.1 ns      │ 1.983 µs      │ 806.7 ns      │ 818.6 ns      │ 100     │ 800
+╰─ part2  169.6 ms      │ 170.9 ms      │ 169.9 ms      │ 169.9 ms      │ 100     │ 100
+
+after formula
+
+Timer precision: 41 ns
+y26d08    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  197.2 ns      │ 604.8 ns      │ 198.5 ns      │ 204 ns        │ 100     │ 3200
+╰─ part2  384.7 ns      │ 389.9 ns      │ 387.3 ns      │ 387.7 ns      │ 100     │ 1600
+
+after rearranging n and usage of isqrt
+
+Timer precision: 41 ns
+y26d08    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  332.3 ns      │ 7.082 µs      │ 374.3 ns      │ 437.2 ns      │ 100     │ 100
+╰─ part2  1.082 µs      │ 8.655 µs      │ 1.103 µs      │ 1.175 µs      │ 100     │ 400
