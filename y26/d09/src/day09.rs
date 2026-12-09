@@ -237,11 +237,11 @@ impl ToAsciiChar for Cell {
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Hash)]
-struct DetachedWireIter {
+struct WirePtr {
     current: IVec2,
     previous: IVec2,
 }
-impl std::fmt::Debug for DetachedWireIter {
+impl std::fmt::Debug for WirePtr {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
@@ -251,8 +251,20 @@ impl std::fmt::Debug for DetachedWireIter {
     }
 }
 
-impl DetachedWireIter {
-    fn next(&mut self, grid: &Grid<Cell>) -> Option<(DetachedWireIter, Cell)> {
+impl WirePtr {
+    fn new(grid: &Grid<Cell>, current: IVec2, initial_connection_index: usize) -> Self {
+        let initial_cell = grid.get_copy(current).expect("wire");
+        let previous =
+            current + initial_cell.connects().expect("wire")[1 - initial_connection_index];
+
+        Self { current, previous }
+    }
+
+    fn iter(mut self, grid: &Grid<Cell>) -> impl Iterator<Item = (WirePtr, Cell)> {
+        std::iter::from_fn(move || self.next(grid))
+    }
+
+    fn next(&mut self, grid: &Grid<Cell>) -> Option<(WirePtr, Cell)> {
         let current_wire_cell = grid.get_copy(self.current).filter(|x| x.is_wire())?;
         let next_pos = current_wire_cell
             .connects()
@@ -264,7 +276,7 @@ impl DetachedWireIter {
         self.move_to(next_pos);
 
         Some((
-            DetachedWireIter {
+            WirePtr {
                 current: next_pos,
                 previous: self.previous,
             },
@@ -278,74 +290,23 @@ impl DetachedWireIter {
     }
 }
 
-struct WireIter<'t> {
-    grid: &'t Grid<Cell>,
-    detached: DetachedWireIter,
-}
+fn iter_full_wire(grid: &Grid<Cell>, current: IVec2) -> impl Iterator<Item = (IVec2, Cell)> {
+    let current_cell = grid
+        .get_copy(current)
+        .filter(|x| x.is_wire())
+        .expect("wire");
 
-impl std::fmt::Debug for WireIter<'_> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{:?}", self.detached)
-    }
-}
-
-impl<'t> WireIter<'t> {
-    fn iter_directed(
-        grid: &'t Grid<Cell>,
-        current: IVec2,
-        initial_connection_index: usize,
-    ) -> Self {
-        let initial_cell = grid.get_copy(current).expect("wire");
-        let previous =
-            current + initial_cell.connects().expect("wire")[1 - initial_connection_index];
-
-        Self {
-            grid,
-            detached: DetachedWireIter { current, previous },
-        }
-    }
-
-    // fn get_wire_end(
-    //     grid: &'t Grid<Cell>,
-    //     current: IVec2,
-    //     initial_connection_index: usize,
-    // ) -> Option<DetachedWireIter> {
-    //     Self::iter_directed(grid, current, initial_connection_index).take_while(|x| x.1 != current)
-    //         .last()
-    // }
-
-    fn iter_all(grid: &'t Grid<Cell>, current: IVec2) -> impl Iterator<Item = (IVec2, Cell)> {
-        let current_cell = grid
-            .get_copy(current)
-            .filter(|x| x.is_wire())
-            .expect("wire");
-
-        itertools::chain!(
-            std::iter::once((current, current_cell)),
-            Self::iter_directed(grid, current, 0)
-                .map(|x| (x.0.current, x.1))
-                .take_while(move |x| x.0 != current),
-            Self::iter_directed(grid, current, 1)
-                .map(|x| (x.0.current, x.1))
-                .take_while(move |x| x.0 != current)
-        )
-    }
-
-    fn detach(self) -> DetachedWireIter {
-        self.detached
-    }
-
-    fn current(&self) -> IVec2 {
-        self.detached.current
-    }
-}
-
-impl Iterator for WireIter<'_> {
-    type Item = (DetachedWireIter, Cell);
-
-    fn next(&mut self) -> Option<Self::Item> {
-        self.detached.next(self.grid)
-    }
+    itertools::chain!(
+        std::iter::once((current, current_cell)),
+        WirePtr::new(grid, current, 0)
+            .iter(grid)
+            .map(|x| (x.0.current, x.1))
+            .take_while(move |x| x.0 != current),
+        WirePtr::new(grid, current, 1)
+            .iter(grid)
+            .map(|x| (x.0.current, x.1))
+            .take_while(move |x| x.0 != current)
+    )
 }
 
 struct Decision {
@@ -416,25 +377,15 @@ impl Part2 {
     }
 
     // #[tracing::instrument(skip(self))]
-    fn get_wire_coordinates(&self) -> impl Iterator<Item = IVec2> {
-        self.current_disjoint_sets()
-            .iter()
-            .map(|x| x.member)
-            .map(|member| self.current_disjoint_sets().member_to_vec(member))
-            .filter(|pos| self.grid.get_copy(*pos).unwrap().is_wire())
-    }
-
-    // #[tracing::instrument(skip(self))]
-    fn get_wire_end(&self, wire_pos: IVec2) -> Option<DetachedWireIter> {
+    fn get_wire_end(&self, wire_pos: IVec2) -> Option<WirePtr> {
         let grid = &self.grid;
         assert!(grid.get_copy(wire_pos).unwrap().is_wire());
-        let mut wire_iter = WireIter::iter_directed(grid, wire_pos, 0);
-        while wire_iter.next().is_some() {
-            if wire_iter.current() == wire_pos {
-                return None;
-            }
-        }
-        Some(wire_iter.detach())
+
+        WirePtr::new(grid, wire_pos, 0)
+            .iter(grid)
+            .take_while(|x| x.0.current != wire_pos)
+            .last()
+            .map(|x| x.0)
     }
 
     // #[tracing::instrument(skip(self))]
@@ -706,7 +657,7 @@ fn join_wires_into_sets(grid: &Grid<Cell>, disjoint_sets: &mut GridDisjointSets)
         if visited_wire_sets.contains(&set.member) {
             continue;
         }
-        for (p, _) in WireIter::iter_all(grid, p) {
+        for (p, _) in iter_full_wire(grid, p) {
             set = disjoint_sets.join(set.member, disjoint_sets.get_set_by_vec(p).member)
         }
 
