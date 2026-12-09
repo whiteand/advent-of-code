@@ -1,5 +1,7 @@
 use glam::IVec2;
 
+use crate::grid::NonDiagonal;
+
 #[derive(Debug, Clone, Copy)]
 pub struct PerNonDiagonalDirection<T> {
     pub up: T,
@@ -83,6 +85,6 @@ impl<T> PerNonDiagonalDirection<T> {
     }
 
     pub fn dirs() -> [IVec2; 4] {
-        [IVec2::NEG_Y, IVec2::X, IVec2::Y, IVec2::NEG_X]
+        NonDiagonal::directions()
     }
 }

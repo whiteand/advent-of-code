@@ -6,6 +6,7 @@ version = 4
 name = "advent_utils"
 version = "0.1.0"
 dependencies = [
+ "colored",
  "derive_more",
  "glam 0.34.2",
  "itertools 0.15.0",
@@ -267,6 +268,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e7caa3f9de89ddbe2c607f4101924c5abec803763ae9534e4f4d7d8f84aa81f0"
 dependencies = [
  "cc",
+]
+
+[[package]]
+name = "colored"
+version = "3.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "faf9468729b8cbcea668e36183cb69d317348c2e08e994829fb56ebfdfbaac34"
+dependencies = [
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -3744,8 +3754,10 @@ name = "y26d09"
 version = "0.1.0"
 dependencies = [
  "advent_utils",
+ "colored",
  "divan",
  "itertools 0.15.0",
+ "pathfinding",
  "rstest 0.28.0",
  "strum",
  "tracing",

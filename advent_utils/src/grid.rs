@@ -730,6 +730,59 @@ impl<T: ToAsciiChar> Grid<T> {
     }
 }
 
+impl<T: ToAsciiChar> Grid<(T, colored::Color)> {
+    pub fn render_ascii(&self) -> String {
+        let mut res = String::with_capacity(self.arr.len() + self.row_start_indexes.len() + 1);
+        for row in self.rows() {
+            res.extend(
+                row.iter()
+                    .map(|x| ToAsciiChar::to_ascii_char(&x.0))
+                    .map(char::from),
+            );
+            res.push('\n');
+        }
+        res
+    }
+
+    pub fn render_colored_ascii(&self) -> String {
+        use colored::Colorize;
+        let mut res = String::with_capacity(self.arr.len() + self.row_start_indexes.len() + 1);
+        for row in self.rows() {
+            for c in row.into_iter().map(|(ta, color)| {
+                let char: char = ta.to_ascii_char().into();
+                format!("{char}").color(*color).to_string()
+            }) {
+                res.push_str(c.as_str());
+            }
+            res.push('\n')
+        }
+
+        res
+    }
+}
+
+impl<T: ToAsciiChar> Grid<T>
+where
+    for<'a> &'a T: Into<colored::Color>,
+{
+    pub fn render_colored_ascii(&self) -> String {
+        use colored::Colorize;
+        let mut res = String::with_capacity(self.arr.len() + self.row_start_indexes.len() + 1);
+        for row in self.rows() {
+            for c in row.into_iter().map(|c| {
+                let color: colored::Color = Into::into(c);
+                let char: char = c.to_ascii_char().into();
+                format!("{char}").color(color).to_string()
+            }) {
+                res.push_str(c.as_str());
+            }
+            res.push('\n')
+        }
+
+        res
+    }
+}
+
 impl<X, Inner, InIter> FromIterator<Inner> for Grid<X>
 where
     Inner: IntoIterator<Item = X, IntoIter = InIter>,
