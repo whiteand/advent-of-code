@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BinaryHeap, HashMap, HashSet};
 
 use advent_utils::disjoint_set::GridDisjointSets;
 use advent_utils::glam::IVec2;
@@ -107,13 +107,17 @@ fn position_factor(v: IVec2) -> usize {
     (1 + v.y + v.x * 1000) as usize
 }
 
-#[tracing::instrument(skip(file_content))]
+// #[tracing::instrument(skip(file_content))]
 pub fn part1(file_content: &str) -> usize {
     let mut grid = ascii_grid(file_content).map(|x, _| Cell::from_repr(*x).unwrap());
 
     let mut inferred = Transaction::default();
     infer_grid_elements(&mut grid, &mut inferred, |_, _, _| true).unwrap();
 
+    grid_cost(&grid)
+}
+
+fn grid_cost(grid: &Grid<Cell>) -> usize {
     grid.entries_copy()
         .map(|(p, x)| position_factor(p) as usize * x.cost())
         .sum()
@@ -165,7 +169,7 @@ fn can_place(grid: &Grid<Cell>, pos: IVec2, cell: Cell) -> bool {
     true
 }
 #[derive(Copy, Clone, Display, Debug)]
-enum InferError {
+enum SolutionError {
     Contradiction,
 }
 
@@ -191,12 +195,12 @@ impl Transaction {
 
 fn infer_grid_elements(
     grid: &mut Grid<Cell>,
-    inferred: &mut Transaction,
+    tx: &mut Transaction,
     mut can_place: impl FnMut(&mut Grid<Cell>, IVec2, Cell) -> bool,
-) -> Result<usize, InferError> {
-    let base = inferred.len();
+) -> Result<usize, SolutionError> {
+    let base = tx.len();
     loop {
-        let initial_total = inferred.len();
+        let initial_total = tx.len();
         let empty_coords = grid
             .entries_copy()
             .filter_map(|(p, x)| match x {
@@ -210,21 +214,21 @@ fn infer_grid_elements(
             it.retain(|c| can_place(grid, p, *c));
 
             if it.is_empty() {
-                return Err(InferError::Contradiction);
+                return Err(SolutionError::Contradiction);
             }
             if it.len() > 1 {
                 continue;
             }
 
             grid.set(p, it[0]);
-            inferred.set(p);
+            tx.set(p);
         }
-        if initial_total == inferred.len() {
+        if initial_total == tx.len() {
             break;
         }
     }
 
-    Ok(inferred.len() - base)
+    Ok(tx.len() - base)
 }
 
 fn get_possible_candidates(grid: &Grid<Cell>, p: IVec2) -> impl Iterator<Item = Cell> {
@@ -334,8 +338,8 @@ impl<'t> WireIter<'t> {
 
         itertools::chain!(
             std::iter::once((current, current_cell)),
-            Self::iter_directed(grid, current, 0),
-            Self::iter_directed(grid, current, 1)
+            Self::iter_directed(grid, current, 0).take_while(move |x| x.0 != current),
+            Self::iter_directed(grid, current, 1).take_while(move |x| x.0 != current)
         )
     }
 
@@ -370,117 +374,340 @@ struct Decision {
     cell: Cell,
     position: IVec2,
     wire_sets_after: GridDisjointSets,
+    damaged_sets_after: GridDisjointSets,
+    transition: Transaction,
 }
 
-struct PotentialDecision {
+#[derive(Debug)]
+struct SolutionThread {
+    score: usize,
     previous_decisions_amount: usize,
     cell: Cell,
     position: IVec2,
 }
 
-#[tracing::instrument(skip(file_content))]
-pub fn part2(file_content: &str) -> usize {
-    let mut grid = ascii_grid(file_content).map(|x, _| Cell::from_repr(*x).unwrap());
+struct Part2 {
+    grid: Grid<Cell>,
+    transaction: Transaction,
+    possible_cells: Vec<Cell>,
+    initial_disjoint_sets: GridDisjointSets,
+    made_decisions: Vec<Decision>,
+    threads: Vec<SolutionThread>,
+}
 
-    let mut transaction = Transaction::default();
+impl Part2 {
+    fn new(file_content: &str) -> Self {
+        let mut grid = ascii_grid(file_content).map(|x, _| Cell::from_repr(*x).unwrap());
+        let mut transaction = Transaction::default();
+        infer_grid_elements(&mut grid, &mut transaction, |_, _, _| true).unwrap();
+        transaction.clear();
+        let mut initial_disjoint_sets = GridDisjointSets::new(grid.size());
 
-    infer_grid_elements(&mut grid, &mut transaction, |_, _, _| true).unwrap();
+        join_wires_into_sets(&grid, &mut initial_disjoint_sets);
 
-    transaction.clear();
+        let made_decisions: Vec<Decision> = Vec::new();
+        let threads: Vec<SolutionThread> = Vec::new();
 
-    let mut initial_disjoint_sets = GridDisjointSets::new(grid.size());
+        let possible_cells = Vec::new();
 
-    join_wires_into_sets(&grid, &mut initial_disjoint_sets);
-
-    print_sets(&grid, &initial_disjoint_sets);
-
-    let damaged = grid.iter().copied().filter(|x| x.is_damaged()).count();
-    tracing::info!(?damaged, "damaged counted");
-
-    let mut made_decisions: Vec<Decision> = Vec::new();
-    let mut after_contradiction: Vec<PotentialDecision> = Vec::new();
-    let mut current_wire_sets = &initial_disjoint_sets;
-
-    let mut possible_cells = Vec::new();
-
-    loop {
-        let damaged_cnt = grid
-            .iter()
-            .copied()
-            .filter(|x| x.is_damaged())
-            .take(2)
-            .count();
-        if damaged_cnt <= 0 {
-            break;
+        Self {
+            made_decisions,
+            initial_disjoint_sets,
+            threads,
+            grid,
+            possible_cells,
+            transaction,
         }
-        let wire_pos = get_wire_coordinates(&grid, current_wire_sets)
-            .next()
-            .expect("There is always a wire");
-        let wire_end = get_wire_end(&grid, wire_pos);
-
-        assert!(wire_end.current_cell().is_damaged());
-        possible_cells.extend(get_possible_candidates(&grid, wire_end.current()));
-        assert!(possible_cells.len() > 1);
-        tracing::info!(?wire_end, ?possible_cells, "found possible");
-        for x in possible_cells.drain(1..) {
-            after_contradiction.push(PotentialDecision {
-                previous_decisions_amount: made_decisions.len(),
-                cell: x,
-                position: wire_end.current(),
-            });
-        }
-        assert_eq!(possible_cells.len(), 1);
-        let cell_to_place = possible_cells[0];
-        let wire_end = wire_end.detach();
-        let newly_connected_set_ids =
-            get_connected_wire_set_members(cell_to_place, wire_end.current, current_wire_sets);
-
-        let mut new_wire_sets = current_wire_sets.clone();
-        wire_end.push(&mut grid, cell_to_place);
-        transaction.set(wire_end.current);
-        match infer_grid_elements(&mut grid, &mut transaction, |grid, pos, c| {
-            print_sets(&grid, current_wire_sets);
-            let joined_sets = get_connected_wire_set_members(c, pos, &new_wire_sets);
-
-            joined_sets[0] != joined_sets[1]
-        }) {
-            Ok(_) => {
-                print_sets(&grid, current_wire_sets);
-                todo!();
-            }
-            Err(_) => {
-                todo!();
-            }
-        }
-        todo!();
     }
 
-    0
+    fn current_disjoint_sets(&self) -> &GridDisjointSets {
+        self.made_decisions
+            .last()
+            .map(|x| &x.wire_sets_after)
+            .unwrap_or(&self.initial_disjoint_sets)
+    }
+
+    fn print(&self) {
+        print_sets(&self.grid, self.current_disjoint_sets());
+    }
+
+    // #[tracing::instrument(skip(self))]
+    fn remaining_damaged(&self) -> impl Iterator<Item = (IVec2, Cell)> {
+        self.grid
+            .entries()
+            .filter(|(_, v)| v.is_damaged())
+            .map(|x| (x.0, *x.1))
+    }
+
+    // #[tracing::instrument(skip(self))]
+    fn finished(&self) -> bool {
+        self.remaining_damaged().take(1).count() == 0
+    }
+
+    // #[tracing::instrument(skip(self))]
+    fn get_wire_coordinates(&self) -> impl Iterator<Item = IVec2> {
+        let sets = self.current_disjoint_sets();
+        let grid = &self.grid;
+        sets.iter()
+            .map(|x| x.member)
+            .map(|member| sets.member_to_vec(member))
+            .filter(|pos| grid.get_copy(*pos).unwrap().is_wire())
+    }
+
+    // #[tracing::instrument(skip(self))]
+    fn get_wire_end(&self, wire_pos: IVec2) -> Option<DetachedWireIter> {
+        let grid = &self.grid;
+        assert!(grid.get_copy(wire_pos).unwrap().is_wire());
+        let mut wire_iter = WireIter::iter_directed(&grid, wire_pos, 0);
+        while wire_iter.next().is_some() {
+            if wire_iter.current() == wire_pos {
+                return None;
+            }
+        }
+        Some(wire_iter.detach())
+    }
+
+    // #[tracing::instrument(skip(self))]
+    fn find_ways_to_proceed(&mut self) -> Result<(), SolutionError> {
+        for wire_pos in self.get_wire_coordinates().collect_vec() {
+            let Some(wire_end) = self.get_wire_end(wire_pos) else {
+                return Err(SolutionError::Contradiction);
+            };
+
+            let wire_end = wire_end.current;
+
+            {
+                let possible_cells = &mut self.possible_cells;
+                let grid = &self.grid;
+
+                possible_cells.extend(get_possible_candidates(grid, wire_end));
+            }
+
+            {
+                let wire_sets = self
+                    .made_decisions
+                    .last()
+                    .map(|x| &x.wire_sets_after)
+                    .unwrap_or(&self.initial_disjoint_sets);
+                let grid = &self.grid;
+                self.possible_cells
+                    .retain(|x| Self::can_place(grid, wire_end, *x, wire_sets));
+            }
+
+            assert!(self.possible_cells.len() > 1);
+
+            // tracing::info!(?wire_end, ?self.possible_cells, "found possible");
+
+            if self.possible_cells.is_empty() {
+                return Err(SolutionError::Contradiction);
+            }
+
+            let scores = self
+                .possible_cells
+                .iter()
+                .copied()
+                .collect_vec()
+                .into_iter()
+                .map(|x| self.eval(x, wire_end))
+                .collect_vec();
+
+            for (i, x) in self.possible_cells.drain(..).enumerate() {
+                self.threads.push(SolutionThread {
+                    score: scores[i],
+                    previous_decisions_amount: self.made_decisions.len(),
+                    cell: x,
+                    position: wire_end,
+                });
+            }
+        }
+
+        Ok(())
+    }
+
+    fn eval(&mut self, cell: Cell, position: IVec2) -> usize {
+        match self.make_decision(cell, position) {
+            Ok(decision) => {
+                let score = self.grid.entries().filter(|(_, v)| !v.is_damaged()).count();
+                self.rollback_decision(decision);
+                score
+            }
+            Err(_) => 0,
+        }
+    }
+
+    // #[tracing::instrument(skip(self, decision))]
+    fn rollback_decision(&mut self, decision: Decision) {
+        decision.transition.rollback(&mut self.grid);
+        // self.print();
+    }
+
+    // #[tracing::instrument(skip(self))]
+    fn rollback_decisions(&mut self, decisions_to_have: usize) {
+        assert!(decisions_to_have <= self.made_decisions.len());
+        while self.made_decisions.len() > decisions_to_have {
+            let decision = self.made_decisions.pop().unwrap();
+            self.rollback_decision(decision);
+        }
+    }
+
+    // #[tracing::instrument(skip(self))]
+    fn pop_thread(&mut self) -> Option<SolutionThread> {
+        let last_thread_decisions_amount =
+            self.threads.last().map(|x| x.previous_decisions_amount)?;
+        let max_thread_index: usize = self
+            .threads
+            .iter()
+            .enumerate()
+            .rev()
+            .take_while(|(_, x)| x.previous_decisions_amount == last_thread_decisions_amount)
+            .max_by_key(|x| x.1.score)
+            .map(|x| x.0)?;
+
+        let t = self.threads.remove(max_thread_index);
+
+        self.rollback_decisions(t.previous_decisions_amount);
+
+        Some(t)
+    }
+
+    // #[tracing::instrument(skip(self, wires_set, tx))]
+    fn set_cell(
+        &mut self,
+        cell: Cell,
+        pos: IVec2,
+        wires_set: &mut GridDisjointSets,
+        tx: &mut Transaction,
+    ) {
+        // tracing::info!(?cell, ?pos, "set_cell");
+        assert!(cell.is_wire());
+        assert!(self.grid.get_copy(pos).is_some_and(|x| x.is_damaged()));
+
+        self.grid.set(pos, cell);
+        tx.set(pos);
+
+        if let Some(connected_wires) =
+            get_connected_wire_set_members(&self.grid, cell, pos, wires_set)
+        {
+            assert_ne!(connected_wires[0], connected_wires[1]);
+            wires_set.join(connected_wires[0], connected_wires[1]);
+        }
+    }
+
+    // #[tracing::instrument(skip(self))]
+    fn make_decision(&mut self, cell: Cell, position: IVec2) -> Result<Decision, SolutionError> {
+        assert!(cell.is_wire());
+        assert!(self.grid.get_copy(position).is_some_and(|x| x.is_damaged()));
+
+        let mut tx = Transaction::default();
+
+        let mut wire_sets_after = self.current_disjoint_sets().clone();
+
+        self.set_cell(cell, position, &mut wire_sets_after, &mut tx);
+
+        let grid = &mut self.grid;
+
+        if let Err(e) = infer_grid_elements(grid, &mut tx, |g, p, c| {
+            Self::can_place(g, p, c, &wire_sets_after)
+        }) {
+            tx.rollback(grid);
+
+            return Err(e);
+        }
+
+        join_wires_into_sets(grid, &mut wire_sets_after);
+
+        Ok(Decision {
+            cell,
+            position,
+            wire_sets_after,
+            transition: tx,
+        })
+    }
+
+    // #[tracing::instrument(skip(grid, wire_sets))]
+    fn can_place(
+        grid: &Grid<Cell>,
+        position: IVec2,
+        cell: Cell,
+        wire_sets: &GridDisjointSets,
+    ) -> bool {
+        for n in NonDiagonal::directions().map(|d| d + position) {
+            let Some(cell) = grid.get_copy(n) else {
+                continue;
+            };
+            if cell.is_wire() && get_possible_candidates(grid, n).count() == 0 {
+                return false;
+            }
+        }
+        get_connected_wire_set_members(grid, cell, position, wire_sets).is_none_or(|a| a[0] != a[1])
+    }
+    // #[tracing::instrument(skip(self))]
+    fn run_thread(&mut self, thread: SolutionThread) -> Result<(), SolutionError> {
+        let decision = self.make_decision(thread.cell, thread.position)?;
+        self.made_decisions.push(decision);
+        // self.print();
+
+        if !self.finished() {
+            self.find_ways_to_proceed()?;
+        }
+
+        Ok(())
+    }
+}
+
+// #[tracing::instrument(skip(file_content))]
+pub fn part2(file_content: &str) -> usize {
+    let mut controller = Part2::new(file_content);
+
+    let ways_before = controller.threads.len();
+
+    controller.find_ways_to_proceed().unwrap();
+
+    let after_contradiciton_new_cnt = controller.threads.len();
+
+    assert!(after_contradiciton_new_cnt > ways_before);
+
+    let mut i = 0;
+
+    while let Some(thread) = controller.pop_thread() {
+        i += 1;
+        if i % 5000 == 0 {
+            controller.print();
+            tracing::info!(len=?controller.threads.len(), decisions=?&controller.made_decisions.len(), "Solving");
+            i = 0;
+        }
+        match controller.run_thread(thread) {
+            Ok(_) => {
+                // tracing::info!("Proceed thread");
+                if controller.finished() {
+                    controller.print();
+                    break;
+                }
+            }
+            Err(_) => {
+                // tracing::warn!("Thread failed");
+            }
+        }
+    }
+
+    grid_cost(&controller.grid)
 }
 
 fn get_connected_wire_set_members(
+    grid: &Grid<Cell>,
     cell: Cell,
     pos: IVec2,
     wire_sets: &GridDisjointSets,
-) -> [usize; 2] {
-    cell.connects()
-        .unwrap()
-        .map(|d| pos + d)
-        .map(|p| wire_sets.vec_to_member(p));
-}
-
-fn get_wire_end(grid: &Grid<Cell>, wire_pos: IVec2) -> WireIter {
-    assert!(grid.get_copy(wire_pos).unwrap().is_wire());
-    let mut wire_iter = WireIter::iter_directed(&grid, wire_pos, 0);
-    while wire_iter.next().is_some() {}
-    wire_iter
-}
-
-fn get_wire_coordinates(grid: &Grid<Cell>, sets: &GridDisjointSets) -> impl Iterator<Item = IVec2> {
-    sets.iter()
-        .map(|x| x.member)
-        .map(|member| sets.member_to_vec(member))
-        .filter(|pos| grid.get_copy(*pos).unwrap().is_wire())
+) -> Option<[usize; 2]> {
+    Some(
+        cell.connects()
+            .unwrap()
+            .map(|d| pos + d)
+            .into_iter()
+            .filter(|d| grid.get(*d).is_some())
+            .collect_array::<2>()?
+            .map(|p| wire_sets.vec_to_member(p)),
+    )
 }
 
 fn print_sets(grid: &Grid<Cell>, current_wire_sets: &GridDisjointSets) {
@@ -528,6 +755,9 @@ fn join_wires_into_sets(grid: &Grid<Cell>, disjoint_sets: &mut GridDisjointSets)
         }
 
         let mut set = disjoint_sets.get_set_of_shortening_path(p);
+        if visited_wire_sets.contains(&set.member) {
+            continue;
+        }
         for (p, _) in WireIter::iter_all(grid, p) {
             set = disjoint_sets.join(set.member, disjoint_sets.vec_to_member(p))
         }
@@ -584,9 +814,8 @@ mod tests {
         assert_eq!(format!("{}", part1(input)), expected);
     }
     #[rstest]
-    #[case::example(EXAMPLE, "0")]
+    #[case::example(EXAMPLE, "662985")]
     // #[case::actual(ACTUAL, "0")]
-    #[ignore]
     fn test_part2(#[case] input: &str, #[case] expected: &str) {
         let _guard = tracing::subscriber::set_default(
             tracing_subscriber::FmtSubscriber::builder()
