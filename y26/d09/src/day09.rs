@@ -1,4 +1,4 @@
-use std::collections::{BinaryHeap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 
 use advent_utils::disjoint_set::GridDisjointSets;
 use advent_utils::glam::IVec2;
@@ -53,9 +53,6 @@ impl Cell {
     }
     fn is_damaged(self) -> bool {
         self == Cell::Damaged
-    }
-    fn is_obstruction(self) -> bool {
-        self == Cell::Obstruction
     }
     fn connects(self) -> Option<[IVec2; 2]> {
         match self {
@@ -119,7 +116,7 @@ pub fn part1(file_content: &str) -> usize {
 
 fn grid_cost(grid: &Grid<Cell>) -> usize {
     grid.entries_copy()
-        .map(|(p, x)| position_factor(p) as usize * x.cost())
+        .map(|(p, x)| position_factor(p) * x.cost())
         .sum()
 }
 
@@ -210,7 +207,7 @@ fn infer_grid_elements(
             .collect_vec();
 
         for p in empty_coords {
-            let mut it = get_possible_candidates(&grid, p).collect_vec();
+            let mut it = get_possible_candidates(grid, p).collect_vec();
             it.retain(|c| can_place(grid, p, *c));
 
             if it.is_empty() {
@@ -276,31 +273,12 @@ impl DetachedWireIter {
 
         self.move_to(next_pos);
 
-        return Some((next_pos, grid.get_copy(next_pos).expect("cell")));
-    }
-
-    fn attach(self, grid: &mut Grid<Cell>) -> WireIter<'_> {
-        WireIter {
-            grid: grid,
-            detached: self,
-        }
-    }
-
-    fn push(&self, grid: &mut Grid<Cell>, value: Cell) {
-        grid.set(self.current, value);
+        Some((next_pos, grid.get_copy(next_pos).expect("cell")))
     }
 
     fn move_to(&mut self, next_pos: IVec2) {
         self.previous = self.current;
         self.current = next_pos;
-    }
-
-    fn turn_around(&mut self) {
-        std::mem::swap(&mut self.current, &mut self.previous)
-    }
-
-    fn current_cell(&self, grid: &Grid<Cell>) -> Cell {
-        grid.get_copy(self.current).expect("cell")
     }
 }
 
@@ -311,7 +289,7 @@ struct WireIter<'t> {
 
 impl std::fmt::Debug for WireIter<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{:?}", &self.detached)
+        write!(f, "{:?}", self.detached)
     }
 }
 
@@ -347,16 +325,6 @@ impl<'t> WireIter<'t> {
         self.detached
     }
 
-    fn clone(&self) -> Self {
-        Self {
-            grid: self.grid,
-            detached: self.detached,
-        }
-    }
-
-    fn current_cell(&self) -> Cell {
-        self.detached.current_cell(self.grid)
-    }
     fn current(&self) -> IVec2 {
         self.detached.current
     }
@@ -371,10 +339,7 @@ impl Iterator for WireIter<'_> {
 }
 
 struct Decision {
-    cell: Cell,
-    position: IVec2,
     wire_sets_after: GridDisjointSets,
-    damaged_sets_after: GridDisjointSets,
     transition: Transaction,
 }
 
@@ -388,9 +353,8 @@ struct SolutionThread {
 
 struct Part2 {
     grid: Grid<Cell>,
-    transaction: Transaction,
     possible_cells: Vec<Cell>,
-    initial_disjoint_sets: GridDisjointSets,
+    initial_wires_sets: GridDisjointSets,
     made_decisions: Vec<Decision>,
     threads: Vec<SolutionThread>,
 }
@@ -401,9 +365,9 @@ impl Part2 {
         let mut transaction = Transaction::default();
         infer_grid_elements(&mut grid, &mut transaction, |_, _, _| true).unwrap();
         transaction.clear();
-        let mut initial_disjoint_sets = GridDisjointSets::new(grid.size());
+        let mut initial_wires_sets = GridDisjointSets::new(grid.size());
 
-        join_wires_into_sets(&grid, &mut initial_disjoint_sets);
+        join_wires_into_sets(&grid, &mut initial_wires_sets);
 
         let made_decisions: Vec<Decision> = Vec::new();
         let threads: Vec<SolutionThread> = Vec::new();
@@ -412,11 +376,10 @@ impl Part2 {
 
         Self {
             made_decisions,
-            initial_disjoint_sets,
+            initial_wires_sets,
             threads,
             grid,
             possible_cells,
-            transaction,
         }
     }
 
@@ -424,7 +387,7 @@ impl Part2 {
         self.made_decisions
             .last()
             .map(|x| &x.wire_sets_after)
-            .unwrap_or(&self.initial_disjoint_sets)
+            .unwrap_or(&self.initial_wires_sets)
     }
 
     fn print(&self) {
@@ -458,7 +421,7 @@ impl Part2 {
     fn get_wire_end(&self, wire_pos: IVec2) -> Option<DetachedWireIter> {
         let grid = &self.grid;
         assert!(grid.get_copy(wire_pos).unwrap().is_wire());
-        let mut wire_iter = WireIter::iter_directed(&grid, wire_pos, 0);
+        let mut wire_iter = WireIter::iter_directed(grid, wire_pos, 0);
         while wire_iter.next().is_some() {
             if wire_iter.current() == wire_pos {
                 return None;
@@ -488,19 +451,17 @@ impl Part2 {
                     .made_decisions
                     .last()
                     .map(|x| &x.wire_sets_after)
-                    .unwrap_or(&self.initial_disjoint_sets);
+                    .unwrap_or(&self.initial_wires_sets);
                 let grid = &self.grid;
                 self.possible_cells
                     .retain(|x| Self::can_place(grid, wire_end, *x, wire_sets));
             }
 
-            assert!(self.possible_cells.len() > 1);
-
-            // tracing::info!(?wire_end, ?self.possible_cells, "found possible");
-
             if self.possible_cells.is_empty() {
                 return Err(SolutionError::Contradiction);
             }
+
+            // tracing::info!(?wire_end, ?self.possible_cells, "found possible");
 
             let scores = self
                 .possible_cells
@@ -617,8 +578,6 @@ impl Part2 {
         join_wires_into_sets(grid, &mut wire_sets_after);
 
         Ok(Decision {
-            cell,
-            position,
             wire_sets_after,
             transition: tx,
         })
@@ -641,11 +600,10 @@ impl Part2 {
         }
         get_connected_wire_set_members(grid, cell, position, wire_sets).is_none_or(|a| a[0] != a[1])
     }
-    // #[tracing::instrument(skip(self))]
+
     fn run_thread(&mut self, thread: SolutionThread) -> Result<(), SolutionError> {
         let decision = self.make_decision(thread.cell, thread.position)?;
         self.made_decisions.push(decision);
-        // self.print();
 
         if !self.finished() {
             self.find_ways_to_proceed()?;
@@ -706,7 +664,7 @@ fn get_connected_wire_set_members(
             .into_iter()
             .filter(|d| grid.get(*d).is_some())
             .collect_array::<2>()?
-            .map(|p| wire_sets.vec_to_member(p)),
+            .map(|p| wire_sets.get_set_by_vec(p).member),
     )
 }
 
@@ -759,7 +717,7 @@ fn join_wires_into_sets(grid: &Grid<Cell>, disjoint_sets: &mut GridDisjointSets)
             continue;
         }
         for (p, _) in WireIter::iter_all(grid, p) {
-            set = disjoint_sets.join(set.member, disjoint_sets.vec_to_member(p))
+            set = disjoint_sets.join(set.member, disjoint_sets.get_set_by_vec(p).member)
         }
 
         visited_wire_sets.insert(set.member);
@@ -785,17 +743,6 @@ impl From<&Cell> for Color {
     }
 }
 
-pub fn print_grid(grid: &Grid<Cell>) {
-    use colored::Colorize;
-    for r in grid.rows() {
-        for c in r {
-            let res = format!("{}", c.to_ascii_char());
-            print!("{}", res.red());
-        }
-        println!();
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::{part1, part2};
@@ -804,7 +751,7 @@ mod tests {
     const ACTUAL: &str = include_str!("../input.txt");
     #[rstest]
     #[case::example(EXAMPLE, "290521")]
-    // #[case::actual(ACTUAL, "0")]
+    #[case::actual(ACTUAL, "8049128194")]
     fn test_part1(#[case] input: &str, #[case] expected: &str) {
         let _guard = tracing::subscriber::set_default(
             tracing_subscriber::FmtSubscriber::builder()
@@ -815,7 +762,7 @@ mod tests {
     }
     #[rstest]
     #[case::example(EXAMPLE, "662985")]
-    // #[case::actual(ACTUAL, "0")]
+    #[case::actual(ACTUAL, "8696750819")]
     fn test_part2(#[case] input: &str, #[case] expected: &str) {
         let _guard = tracing::subscriber::set_default(
             tracing_subscriber::FmtSubscriber::builder()

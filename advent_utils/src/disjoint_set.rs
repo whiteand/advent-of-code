@@ -96,7 +96,7 @@ impl GridDisjointSets {
         }
     }
 
-    pub fn vec_to_member(&self, vec: IVec2) -> usize {
+    fn vec_to_member(&self, vec: IVec2) -> usize {
         vec.y as usize * self.cols + vec.x as usize
     }
 

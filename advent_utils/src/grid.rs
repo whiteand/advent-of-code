@@ -748,7 +748,7 @@ impl<T: ToAsciiChar> Grid<(T, colored::Color)> {
         use colored::Colorize;
         let mut res = String::with_capacity(self.arr.len() + self.row_start_indexes.len() + 1);
         for row in self.rows() {
-            for c in row.into_iter().map(|(ta, color)| {
+            for c in row.iter().map(|(ta, color)| {
                 let char: char = ta.to_ascii_char().into();
                 format!("{char}").color(*color).to_string()
             }) {
@@ -769,7 +769,7 @@ where
         use colored::Colorize;
         let mut res = String::with_capacity(self.arr.len() + self.row_start_indexes.len() + 1);
         for row in self.rows() {
-            for c in row.into_iter().map(|c| {
+            for c in row.iter().map(|c| {
                 let color: colored::Color = Into::into(c);
                 let char: char = c.to_ascii_char().into();
                 format!("{char}").color(color).to_string()
