@@ -252,7 +252,7 @@ impl std::fmt::Debug for DetachedWireIter {
 }
 
 impl DetachedWireIter {
-    fn next(&mut self, grid: &Grid<Cell>) -> Option<(IVec2, Cell)> {
+    fn next(&mut self, grid: &Grid<Cell>) -> Option<(DetachedWireIter, Cell)> {
         let current_wire_cell = grid.get_copy(self.current).filter(|x| x.is_wire())?;
         let next_pos = current_wire_cell
             .connects()
@@ -263,7 +263,13 @@ impl DetachedWireIter {
 
         self.move_to(next_pos);
 
-        Some((next_pos, grid.get_copy(next_pos).expect("cell")))
+        Some((
+            DetachedWireIter {
+                current: next_pos,
+                previous: self.previous,
+            },
+            grid.get_copy(next_pos).expect("cell"),
+        ))
     }
 
     fn move_to(&mut self, next_pos: IVec2) {
@@ -298,6 +304,16 @@ impl<'t> WireIter<'t> {
             detached: DetachedWireIter { current, previous },
         }
     }
+
+    // fn get_wire_end(
+    //     grid: &'t Grid<Cell>,
+    //     current: IVec2,
+    //     initial_connection_index: usize,
+    // ) -> Option<DetachedWireIter> {
+    //     Self::iter_directed(grid, current, initial_connection_index).take_while(|x| x.1 != current)
+    //         .last()
+    // }
+
     fn iter_all(grid: &'t Grid<Cell>, current: IVec2) -> impl Iterator<Item = (IVec2, Cell)> {
         let current_cell = grid
             .get_copy(current)
@@ -306,8 +322,12 @@ impl<'t> WireIter<'t> {
 
         itertools::chain!(
             std::iter::once((current, current_cell)),
-            Self::iter_directed(grid, current, 0).take_while(move |x| x.0 != current),
-            Self::iter_directed(grid, current, 1).take_while(move |x| x.0 != current)
+            Self::iter_directed(grid, current, 0)
+                .map(|x| (x.0.current, x.1))
+                .take_while(move |x| x.0 != current),
+            Self::iter_directed(grid, current, 1)
+                .map(|x| (x.0.current, x.1))
+                .take_while(move |x| x.0 != current)
         )
     }
 
@@ -321,7 +341,7 @@ impl<'t> WireIter<'t> {
 }
 
 impl Iterator for WireIter<'_> {
-    type Item = (IVec2, Cell);
+    type Item = (DetachedWireIter, Cell);
 
     fn next(&mut self) -> Option<Self::Item> {
         self.detached.next(self.grid)
@@ -344,6 +364,7 @@ struct SolutionThread {
 struct Part2 {
     grid: Grid<Cell>,
     possible_cells: Vec<Cell>,
+    scratch_positions: Vec<IVec2>,
     initial_wires_sets: GridDisjointSets,
     made_decisions: Vec<Decision>,
     threads: Vec<SolutionThread>,
@@ -367,6 +388,7 @@ impl Part2 {
         Self {
             made_decisions,
             initial_wires_sets,
+            scratch_positions: Vec::with_capacity(file_content.len()),
             threads,
             grid,
             possible_cells,
@@ -395,12 +417,11 @@ impl Part2 {
 
     // #[tracing::instrument(skip(self))]
     fn get_wire_coordinates(&self) -> impl Iterator<Item = IVec2> {
-        let sets = self.current_disjoint_sets();
-        let grid = &self.grid;
-        sets.iter()
+        self.current_disjoint_sets()
+            .iter()
             .map(|x| x.member)
-            .map(|member| sets.member_to_vec(member))
-            .filter(|pos| grid.get_copy(*pos).unwrap().is_wire())
+            .map(|member| self.current_disjoint_sets().member_to_vec(member))
+            .filter(|pos| self.grid.get_copy(*pos).unwrap().is_wire())
     }
 
     // #[tracing::instrument(skip(self))]
@@ -418,7 +439,19 @@ impl Part2 {
 
     // #[tracing::instrument(skip(self))]
     fn find_ways_to_proceed(&mut self) -> Result<(), SolutionError> {
-        for wire_pos in self.get_wire_coordinates().collect_vec() {
+        let wire_sets = self
+            .made_decisions
+            .last()
+            .map(|x| &x.wire_sets_after)
+            .unwrap_or(&self.initial_wires_sets);
+        self.scratch_positions.extend(
+            wire_sets
+                .iter()
+                .map(|x| x.member)
+                .map(|member| wire_sets.member_to_vec(member))
+                .filter(|pos| self.grid.get_copy(*pos).unwrap().is_wire()),
+        );
+        for wire_pos in self.scratch_positions.drain(..).collect_vec() {
             let Some(wire_end) = self.get_wire_end(wire_pos) else {
                 return Err(SolutionError::Contradiction);
             };
