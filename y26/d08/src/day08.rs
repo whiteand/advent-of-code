@@ -21,14 +21,16 @@ pub fn solve(file_content: &str, start_offset: usize) -> String {
 }
 
 fn get_source_index(len: usize, mut i: usize) -> usize {
+    println!("len={len}, i={i}");
     loop {
+        println!("i={i}");
         if i < len {
             return i;
         }
         let offset = i - len;
         let n = ((offset * 8 + 1).isqrt() - 1) / 2;
 
-        i = n + n + n * (n + 1) / 2 - offset;
+        i = (n * (n + 5)) / 2 - offset
     }
 }
 
