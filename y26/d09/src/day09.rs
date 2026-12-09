@@ -1,5 +1,8 @@
+use advent_utils::glam::IVec2;
+use advent_utils::math::PerNonDiagonalDirection;
 use advent_utils::{grid::Grid, parse::ascii_grid};
-use strum_macros::FromRepr;
+use itertools::Itertools;
+use strum::FromRepr;
 
 #[derive(Copy, Clone, PartialEq, Eq, FromRepr)]
 #[repr(u8)]
@@ -12,6 +15,12 @@ enum Cell {
     BottomLeft = b'7',
     TopRight = b'L',
     TopLeft = b'J',
+}
+
+impl std::fmt::Debug for Cell {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", char::from(*self as u8))
+    }
 }
 
 impl Cell {
@@ -27,10 +36,22 @@ impl Cell {
             Cell::TopLeft => 13,
         }
     }
+    fn connects(self) -> Option<[IVec2; 2]> {
+        match self {
+            Cell::Obstruction => None,
+            Cell::Damaged => None,
+            Cell::Vertical => Some([IVec2::NEG_Y, IVec2::Y]),
+            Cell::Horizontal => Some([IVec2::NEG_X, IVec2::X]),
+            Cell::BottomRight => Some([IVec2::Y, IVec2::X]),
+            Cell::BottomLeft => Some([IVec2::Y, IVec2::NEG_X]),
+            Cell::TopRight => Some([IVec2::NEG_Y, IVec2::X]),
+            Cell::TopLeft => Some([IVec2::NEG_Y, IVec2::NEG_X]),
+        }
+    }
 }
 
-fn position_factor(row: usize, col: usize) -> usize {
-    1 + row + col * 1000
+fn position_factor(v: IVec2) -> usize {
+    (1 + v.y + v.x * 1000) as usize
 }
 
 // # is an obstruction; no traces can pass through this tile.
@@ -45,8 +66,95 @@ fn position_factor(row: usize, col: usize) -> usize {
 
 #[tracing::instrument(skip(file_content))]
 pub fn part1(file_content: &str) -> usize {
-    let grid = ascii_grid(file_content);
+    let mut grid = ascii_grid(file_content);
+
+    loop {
+        let mut updates = 0;
+        updates += infer_grid_elements(&mut grid);
+        println!("{}", grid.render_ascii());
+        if updates == 0 {
+            break;
+        }
+    }
+
+    grid.entries_copy()
+        .map(|(p, x)| position_factor(p) as usize * Cell::from_repr(x).unwrap().cost())
+        .sum()
 }
+
+fn infer_grid_elements(grid: &mut Grid<u8>) -> usize {
+    let mut added = 0;
+    let empty_coords = grid
+        .entries_copy()
+        .filter_map(|(p, x)| match Cell::from_repr(x).unwrap() {
+            Cell::Damaged => Some(p),
+            _ => None,
+        })
+        .collect_vec();
+    for p in empty_coords {
+        let cannot_visit = PerNonDiagonalDirection::from_fn(|dx| {
+            match grid.get_copy(p + dx).and_then(|x| Cell::from_repr(x)) {
+                None => true,
+                Some(Cell::Obstruction) => true,
+                Some(Cell::Damaged) => false,
+                Some(x) => !x.connects().is_some_and(|y| y.contains(&(-dx))),
+            }
+        });
+
+        let inferred_cell: Option<Cell> = match cannot_visit.all().map(|x| x.1) {
+            [true, true, true, _] => None,
+            [true, true, _, true] => None,
+            [true, _, true, true] => None,
+            [_, true, true, true] => None,
+            [true, false, false, true] => Some(Cell::BottomRight),
+            [true, false, true, false] => Some(Cell::Horizontal),
+            [true, true, false, false] => Some(Cell::BottomLeft),
+            [false, true, false, true] => Some(Cell::Vertical),
+            [false, true, true, false] => Some(Cell::TopLeft),
+            [false, false, true, true] => Some(Cell::TopRight),
+            _ => None,
+        };
+        if let Some(inferred_cell) = inferred_cell {
+            grid.set(p, inferred_cell as u8);
+            added += 1;
+            // tracing::info!(?p, ?inferred_cell, "Inserting");
+            // println!("Grid after single iteration:\n{}", grid.render_ascii());
+            continue;
+        }
+
+        let should_visit = PerNonDiagonalDirection::from_fn(|dx| {
+            match grid.get_copy(p + dx).and_then(|x| Cell::from_repr(x)) {
+                None => false,
+                Some(Cell::Obstruction) => false,
+                Some(Cell::Damaged) => false,
+                Some(x) => x.connects().is_some_and(|y| y.contains(&(-dx))),
+            }
+        });
+
+        let inferred_cell: Option<Cell> = match should_visit.all().map(|x| x.1) {
+            [true, true, true, _] => unreachable!(),
+            [true, true, _, true] => unreachable!(),
+            [true, _, true, true] => unreachable!(),
+            [_, true, true, true] => unreachable!(),
+            [true, true, false, false] => Some(Cell::TopRight),
+            [true, false, true, false] => Some(Cell::Vertical),
+            [true, false, false, true] => Some(Cell::TopLeft),
+            [false, true, true, false] => Some(Cell::BottomRight),
+            [false, true, false, true] => Some(Cell::Horizontal),
+            [false, false, true, true] => Some(Cell::BottomLeft),
+            _ => None,
+        };
+        if let Some(inferred_cell) = inferred_cell {
+            grid.set(p, inferred_cell as u8);
+            added += 1;
+            // tracing::info!(?p, ?inferred_cell, "Inserting");
+            // println!("Grid after single iteration:\n{}", grid.render_ascii());
+            continue;
+        }
+    }
+    added
+}
+
 #[tracing::instrument(skip(file_content))]
 pub fn part2(file_content: &str) -> usize {
     file_content.len()

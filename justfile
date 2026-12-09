@@ -58,7 +58,7 @@ bacon year day *PARAMS:
     bacon {{PARAMS}} -- -p y{{year}}d{{day}}
 
 bacon-run year day file *PARAMS:
-  @bacon -j run -- -p y{{year}}d{{day}} -- {{file}}  
+  @RUST_LOG=info bacon -j run -- -p y{{year}}d{{day}} -- {{file}}  
 
 bacon-example year day *PARAMS:
   @just bacon-run {{year}} {{day}} y{{year}}/d{{day}}/example.txt {{PARAMS}}
