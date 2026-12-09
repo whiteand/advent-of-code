@@ -8,3 +8,10 @@ Timer precision: 41 ns
 y26d09    fastest       │ slowest       │ median        │ mean          │ samples │ iters
 ├─ part1  8.44 ms       │ 9.329 ms      │ 8.618 ms      │ 8.679 ms      │ 100     │ 100
 ╰─ part2  544.4 ms      │ 647.2 ms      │ 554.4 ms      │ 556.9 ms      │ 100     │ 100
+
+After neighbours refactoring
+
+Timer precision: 41 ns
+y26d09    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  4.761 ms      │ 5.141 ms      │ 4.784 ms      │ 4.807 ms      │ 100     │ 100
+╰─ part2  617.9 ms      │ 658.9 ms      │ 619.3 ms      │ 621.4 ms      │ 100     │ 100

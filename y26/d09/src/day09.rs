@@ -1,8 +1,9 @@
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashSet, VecDeque};
 
 use advent_utils::disjoint_set::GridDisjointSets;
 use advent_utils::glam::IVec2;
 use advent_utils::grid::{NonDiagonal, ToAsciiChar};
+use advent_utils::math::PerNonDiagonalDirection;
 use advent_utils::{grid::Grid, parse::ascii_grid};
 use colored::Color;
 use itertools::Itertools;
@@ -101,15 +102,11 @@ fn grid_cost(grid: &Grid<Cell>) -> usize {
         .sum()
 }
 
-fn can_place(grid: &Grid<Cell>, pos: IVec2, cell: Cell) -> bool {
-    let current = grid.get_copy(pos).unwrap();
-    if current != Cell::Damaged && current != cell {
-        return false;
-    }
+fn can_place(neighbours: PerNonDiagonalDirection<Option<Cell>>, cell: Cell) -> bool {
     let Some(connects) = cell.connects() else {
         return false;
     };
-    let connected_cells = match connects.map(|delta| grid.get(pos + delta)) {
+    let connected_cells = match connects.map(|delta| neighbours.get(delta).copied().flatten()) {
         [Some(Cell::Obstruction) | None, _] => {
             return false;
         }
@@ -131,7 +128,7 @@ fn can_place(grid: &Grid<Cell>, pos: IVec2, cell: Cell) -> bool {
 
     let disallowed_by = [0, 1].map(|i| {
         let dir = not_connects[i];
-        let cell = grid.get_copy(pos + dir);
+        let cell = neighbours.get(dir).copied().flatten();
         match cell {
             Some(Cell::Damaged) => false,
             Some(Cell::Obstruction) => false,
@@ -197,33 +194,37 @@ fn infer_grid_elements(
                 return Ok(tx.len() - base);
             };
 
-            let mut it = get_possible_candidates(grid, p).collect_vec();
-            it.retain(|c| can_place(grid, p, *c));
+            let mut it =
+                get_possible_candidates(PerNonDiagonalDirection::from_fn(|d| grid.get_copy(d + p)))
+                    .filter(|c| can_place(grid, p, *c));
 
-            if it.is_empty() {
+            let Some(first) = it.next() else {
                 return Err(SolutionError::Contradiction);
-            }
-            if it.len() == 1 {
-                grid.set(p, it[0]);
+            };
+
+            if it.next().is_none() {
+                grid.set(p, first);
                 tx.set(p);
                 continue;
-            } else {
-                damaged_positions.push_back(p);
-                remaining_time_before_check -= 1;
-                if remaining_time_before_check == 0 {
-                    if initial == tx.len() {
-                        return Ok(tx.len() - base);
-                    } else {
-                        initial = tx.len();
-                        remaining_time_before_check = damaged_positions.len();
-                    }
+            }
+
+            damaged_positions.push_back(p);
+            remaining_time_before_check -= 1;
+            if remaining_time_before_check == 0 {
+                if initial == tx.len() {
+                    return Ok(tx.len() - base);
+                } else {
+                    initial = tx.len();
+                    remaining_time_before_check = damaged_positions.len();
                 }
             }
         }
     }
 }
 
-fn get_possible_candidates(grid: &Grid<Cell>, p: IVec2) -> impl Iterator<Item = Cell> {
+fn get_possible_candidates(
+    neighbours: PerNonDiagonalDirection<Option<Cell>>,
+) -> impl Iterator<Item = Cell> {
     [
         Cell::TopRight,
         Cell::Vertical,
@@ -233,7 +234,7 @@ fn get_possible_candidates(grid: &Grid<Cell>, p: IVec2) -> impl Iterator<Item = 
         Cell::BottomLeft,
     ]
     .into_iter()
-    .filter(move |x| can_place(grid, p, *x))
+    .filter(move |x| can_place(neighbours, *x))
 }
 
 impl ToAsciiChar for Cell {
@@ -386,10 +387,6 @@ impl Part2 {
             .unwrap_or(&self.initial_wires_sets)
     }
 
-    fn print(&self) {
-        print_sets(&self.grid, self.current_disjoint_sets());
-    }
-
     // #[tracing::instrument(skip(self))]
     fn remaining_damaged(&self) -> impl Iterator<Item = (IVec2, Cell)> {
         self.grid
@@ -439,7 +436,8 @@ impl Part2 {
                 let possible_cells = &mut self.possible_cells;
                 let grid = &self.grid;
 
-                possible_cells.extend(get_possible_candidates(grid, wire_end));
+                let neighbours = PerNonDiagonalDirection::from_fn(|d| grid.get_copy(wire_end + d));
+                possible_cells.extend(get_possible_candidates(neighbours));
             }
 
             {
@@ -590,7 +588,13 @@ impl Part2 {
             let Some(cell) = grid.get_copy(n) else {
                 continue;
             };
-            if cell.is_wire() && get_possible_candidates(grid, n).count() == 0 {
+            if cell.is_wire()
+                && get_possible_candidates(PerNonDiagonalDirection::from_fn(|d| {
+                    grid.get_copy(n + d)
+                }))
+                .count()
+                    == 0
+            {
                 return false;
             }
         }
@@ -662,42 +666,6 @@ fn get_connected_wire_set_members(
             .collect_array::<2>()?
             .map(|p| wire_sets.get_set_by_vec(p).member),
     )
-}
-
-fn print_sets(grid: &Grid<Cell>, current_wire_sets: &GridDisjointSets) {
-    use colored::Color::*;
-    const PALETTE: [Color; 6] = [
-        BrightRed,
-        BrightGreen,
-        BrightYellow,
-        BrightBlue,
-        BrightMagenta,
-        BrightCyan,
-    ];
-
-    let mut decided_color: HashMap<usize, colored::Color> = HashMap::new();
-    let mut last_color_ind = 0;
-
-    let set_grid = grid.map(|x, p| {
-        (
-            *x,
-            if x.is_wire() {
-                let member = current_wire_sets.get_set_by_vec(p).member;
-                if let Some(c) = decided_color.get(&member) {
-                    *c
-                } else {
-                    last_color_ind += 1;
-                    last_color_ind %= PALETTE.len();
-                    decided_color.insert(member, PALETTE[last_color_ind]);
-                    PALETTE[last_color_ind]
-                }
-            } else {
-                colored::Color::White
-            },
-        )
-    });
-
-    println!("{}", set_grid.render_colored_ascii());
 }
 
 fn join_wires_into_sets(grid: &Grid<Cell>, disjoint_sets: &mut GridDisjointSets) {
