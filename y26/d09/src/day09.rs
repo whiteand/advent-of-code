@@ -314,6 +314,12 @@ struct Decision {
     transaction: Transaction,
 }
 
+impl Decision {
+    fn rollback(&self, grid: &mut Grid<Cell>) {
+        self.transaction.rollback(grid);
+    }
+}
+
 #[derive(Debug)]
 struct SolutionThread {
     score: usize,
@@ -436,30 +442,33 @@ impl Part2 {
             }
         }
 
-        let scores_inputs = self.threads[thread_offset..]
-            .iter()
-            .map(|t| (t.cell, t.position))
-            .collect_vec();
-        let scores = scores_inputs
-            .into_iter()
-            .map(|t| self.eval(t.0, t.1))
-            .collect_vec();
-
-        for (i, t) in self.threads[thread_offset..].iter_mut().enumerate() {
-            t.score = scores[i];
-        }
+        Self::eval(
+            &mut self.grid,
+            self.made_decisions
+                .last()
+                .map(|x| &x.wire_sets_after)
+                .unwrap_or(&self.initial_wires_sets),
+            &mut self.threads[thread_offset..],
+        );
 
         Ok(())
     }
 
-    fn eval(&mut self, cell: Cell, position: IVec2) -> usize {
-        match self.make_decision(cell, position) {
-            Ok(decision) => {
-                let score = self.grid.entries().filter(|(_, v)| !v.is_damaged()).count();
-                self.rollback_decision(decision);
-                score
-            }
-            Err(_) => 0,
+    fn eval(
+        grid: &mut Grid<Cell>,
+        current_disjoint_set: &GridDisjointSets,
+        threads: &mut [SolutionThread],
+    ) {
+        for t in threads {
+            let score = match Self::make_decision(grid, current_disjoint_set, t.cell, t.position) {
+                Ok(decision) => {
+                    let score = grid.entries().filter(|(_, v)| !v.is_damaged()).count();
+                    decision.rollback(grid);
+                    score
+                }
+                Err(_) => 0,
+            };
+            t.score = score;
         }
     }
 
@@ -500,7 +509,7 @@ impl Part2 {
 
     // #[tracing::instrument(skip(self, wires_set, tx))]
     fn set_cell(
-        &mut self,
+        grid: &mut Grid<Cell>,
         cell: Cell,
         pos: IVec2,
         wires_set: &mut GridDisjointSets,
@@ -508,31 +517,32 @@ impl Part2 {
     ) {
         // tracing::info!(?cell, ?pos, "set_cell");
         assert!(cell.is_wire());
-        assert!(self.grid.get_copy(pos).is_some_and(|x| x.is_damaged()));
+        assert!(grid.get_copy(pos).is_some_and(|x| x.is_damaged()));
 
-        self.grid.set(pos, cell);
+        grid.set(pos, cell);
         tx.set(pos);
 
-        if let Some(connected_wires) =
-            get_connected_wire_set_members(&self.grid, cell, pos, wires_set)
-        {
+        if let Some(connected_wires) = get_connected_wire_set_members(&grid, cell, pos, wires_set) {
             assert_ne!(connected_wires[0], connected_wires[1]);
             wires_set.join(connected_wires[0], connected_wires[1]);
         }
     }
 
     // #[tracing::instrument(skip(self))]
-    fn make_decision(&mut self, cell: Cell, position: IVec2) -> Result<Decision, SolutionError> {
+    fn make_decision(
+        grid: &mut Grid<Cell>,
+        current_disjoint_set: &GridDisjointSets,
+        cell: Cell,
+        position: IVec2,
+    ) -> Result<Decision, SolutionError> {
         assert!(cell.is_wire());
-        assert!(self.grid.get_copy(position).is_some_and(|x| x.is_damaged()));
+        assert!(grid.get_copy(position).is_some_and(|x| x.is_damaged()));
 
         let mut tx = Transaction::default();
 
-        let mut wire_sets_after = self.current_disjoint_sets().clone();
+        let mut wire_sets_after = current_disjoint_set.clone();
 
-        self.set_cell(cell, position, &mut wire_sets_after, &mut tx);
-
-        let grid = &mut self.grid;
+        Self::set_cell(grid, cell, position, &mut wire_sets_after, &mut tx);
 
         if let Err(e) = infer_grid_elements(grid, &mut tx, |g, p, c| {
             Self::can_place(g, p, c, &wire_sets_after)
@@ -575,7 +585,15 @@ impl Part2 {
     }
 
     fn run_thread(&mut self, thread: SolutionThread) -> Result<(), SolutionError> {
-        let decision = self.make_decision(thread.cell, thread.position)?;
+        let decision = Self::make_decision(
+            &mut self.grid,
+            self.made_decisions
+                .last()
+                .map(|x| &x.wire_sets_after)
+                .unwrap_or(&self.initial_wires_sets),
+            thread.cell,
+            thread.position,
+        )?;
         self.made_decisions.push(decision);
 
         if !self.finished() {
