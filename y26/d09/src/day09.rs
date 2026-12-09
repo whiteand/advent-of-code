@@ -362,13 +362,6 @@ impl Part2 {
         }
     }
 
-    fn current_disjoint_sets(&self) -> &GridDisjointSets {
-        self.made_decisions
-            .last()
-            .map(|x| &x.wire_sets_after)
-            .unwrap_or(&self.initial_wires_sets)
-    }
-
     fn remaining_damaged(&self) -> impl Iterator<Item = (IVec2, Cell)> {
         self.grid
             .entries()
@@ -380,7 +373,6 @@ impl Part2 {
         self.remaining_damaged().take(1).count() == 0
     }
 
-    // #[tracing::instrument(skip(self))]
     fn find_ways_to_proceed(&mut self) -> Result<(), SolutionError> {
         let wire_sets = self
             .made_decisions
@@ -395,7 +387,7 @@ impl Part2 {
                 .filter(|pos| self.grid.get_copy(*pos).unwrap().is_wire()),
         );
         let thread_offset = self.threads.len();
-        for wire_pos in self.scratch_positions.drain(..).collect_vec() {
+        for wire_pos in self.scratch_positions.drain(..) {
             let Some(wire_end) = WirePtr::new(&self.grid, wire_pos, 0)
                 .iter(&self.grid)
                 .take_while(|x| x.0.current != wire_pos)
