@@ -179,37 +179,35 @@ fn infer_grid_elements(
         return Ok(0);
     }
 
+    let mut initial = tx.len();
+    let mut remaining_time_before_check = damaged_positions.len();
     loop {
-        let mut initial = tx.len();
-        let mut remaining_time_before_check = damaged_positions.len();
-        loop {
-            let Some(p) = damaged_positions.pop_front() else {
+        let Some(p) = damaged_positions.pop_front() else {
+            return Ok(tx.len() - base);
+        };
+
+        let mut it =
+            get_possible_candidates(PerNonDiagonalDirection::from_fn(|d| grid.get_copy(d + p)))
+                .filter(|c| can_place(grid, p, *c));
+
+        let Some(first) = it.next() else {
+            return Err(SolutionError::Contradiction);
+        };
+
+        if it.next().is_none() {
+            grid.set(p, first);
+            tx.set(p);
+            continue;
+        }
+
+        damaged_positions.push_back(p);
+        remaining_time_before_check -= 1;
+        if remaining_time_before_check == 0 {
+            if initial == tx.len() {
                 return Ok(tx.len() - base);
-            };
-
-            let mut it =
-                get_possible_candidates(PerNonDiagonalDirection::from_fn(|d| grid.get_copy(d + p)))
-                    .filter(|c| can_place(grid, p, *c));
-
-            let Some(first) = it.next() else {
-                return Err(SolutionError::Contradiction);
-            };
-
-            if it.next().is_none() {
-                grid.set(p, first);
-                tx.set(p);
-                continue;
-            }
-
-            damaged_positions.push_back(p);
-            remaining_time_before_check -= 1;
-            if remaining_time_before_check == 0 {
-                if initial == tx.len() {
-                    return Ok(tx.len() - base);
-                } else {
-                    initial = tx.len();
-                    remaining_time_before_check = damaged_positions.len();
-                }
+            } else {
+                initial = tx.len();
+                remaining_time_before_check = damaged_positions.len();
             }
         }
     }
@@ -514,7 +512,7 @@ impl Part2 {
         grid.set(pos, cell);
         tx.set(pos);
 
-        if let Some(connected_wires) = get_connected_wire_set_members(&grid, cell, pos, wires_set) {
+        if let Some(connected_wires) = get_connected_wire_set_members(grid, cell, pos, wires_set) {
             assert_ne!(connected_wires[0], connected_wires[1]);
             wires_set.join(connected_wires[0], connected_wires[1]);
         }
