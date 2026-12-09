@@ -66,25 +66,6 @@ impl Cell {
             Cell::TopLeft => Some([IVec2::NEG_Y, IVec2::NEG_X]),
         }
     }
-    fn next_pos(self) -> impl Iterator<Item = IVec2> {
-        let mut array = [IVec2::ZERO; 4];
-        let mut added = 0;
-
-        match self {
-            Cell::Obstruction => {}
-            Cell::Damaged => {
-                array.copy_from_slice(&NonDiagonal::directions());
-                added = NonDiagonal::directions().len();
-            }
-            _ => {
-                let connects = self.connects().unwrap();
-                array[..connects.len()].copy_from_slice(&connects);
-                added = connects.len()
-            }
-        }
-
-        array.into_iter().take(added)
-    }
 }
 
 fn other_directions(dirs: [IVec2; 2]) -> [IVec2; 2] {
@@ -266,10 +247,11 @@ impl DetachedWireIter {
     fn next(&mut self, grid: &Grid<Cell>) -> Option<(IVec2, Cell)> {
         let current_wire_cell = grid.get_copy(self.current).filter(|x| x.is_wire())?;
         let next_pos = current_wire_cell
-            .next_pos()
+            .connects()
+            .unwrap()
             .map(|delta| self.current + delta)
-            .filter(|x| grid.get(*x).is_some())
-            .find(|x| *x != self.previous)?;
+            .into_iter()
+            .find(|x| grid.get(*x).is_some() && *x != self.previous)?;
 
         self.move_to(next_pos);
 
@@ -625,20 +607,20 @@ pub fn part2(file_content: &str) -> usize {
 
     assert!(after_contradiciton_new_cnt > ways_before);
 
-    let mut i = 0;
+    // let mut i = 0;
 
     while let Some(thread) = controller.pop_thread() {
-        i += 1;
-        if i % 5000 == 0 {
-            controller.print();
-            tracing::info!(len=?controller.threads.len(), decisions=?&controller.made_decisions.len(), "Solving");
-            i = 0;
-        }
+        // i += 1;
+        // if i % 5000 == 0 {
+        //     controller.print();
+        //     tracing::info!(len=?controller.threads.len(), decisions=?&controller.made_decisions.len(), "Solving");
+        //     i = 0;
+        // }
         match controller.run_thread(thread) {
             Ok(_) => {
                 // tracing::info!("Proceed thread");
                 if controller.finished() {
-                    controller.print();
+                    // controller.print();
                     break;
                 }
             }
