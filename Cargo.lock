@@ -3713,6 +3713,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "y26d09"
+version = "0.1.0"
+dependencies = [
+ "advent_utils",
+ "divan",
+ "itertools 0.15.0",
+ "rstest 0.28.0",
+ "tracing",
+ "tracing-chrome",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "z3"
 version = "0.25.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
