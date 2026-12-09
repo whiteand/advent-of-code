@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use advent_utils::disjoint_set::GridDisjointSets;
 use advent_utils::glam::IVec2;
@@ -177,36 +177,50 @@ fn infer_grid_elements(
     mut can_place: impl FnMut(&mut Grid<Cell>, IVec2, Cell) -> bool,
 ) -> Result<usize, SolutionError> {
     let base = tx.len();
-    loop {
-        let initial_total = tx.len();
-        let empty_coords = grid
-            .entries_copy()
-            .filter_map(|(p, x)| match x {
-                Cell::Damaged => Some(p),
-                _ => None,
-            })
-            .collect_vec();
+    let mut damaged_positions = VecDeque::new();
 
-        for p in empty_coords {
+    for (p, c) in grid.entries_copy() {
+        if c.is_damaged() {
+            damaged_positions.push_back(p);
+        }
+    }
+
+    if damaged_positions.is_empty() {
+        return Ok(0);
+    }
+
+    loop {
+        let mut initial = tx.len();
+        let mut remaining_time_before_check = damaged_positions.len();
+        loop {
+            let Some(p) = damaged_positions.pop_front() else {
+                return Ok(tx.len() - base);
+            };
+
             let mut it = get_possible_candidates(grid, p).collect_vec();
             it.retain(|c| can_place(grid, p, *c));
 
             if it.is_empty() {
                 return Err(SolutionError::Contradiction);
             }
-            if it.len() > 1 {
+            if it.len() == 1 {
+                grid.set(p, it[0]);
+                tx.set(p);
                 continue;
+            } else {
+                damaged_positions.push_back(p);
+                remaining_time_before_check -= 1;
+                if remaining_time_before_check == 0 {
+                    if initial == tx.len() {
+                        return Ok(tx.len() - base);
+                    } else {
+                        initial = tx.len();
+                        remaining_time_before_check = damaged_positions.len();
+                    }
+                }
             }
-
-            grid.set(p, it[0]);
-            tx.set(p);
-        }
-        if initial_total == tx.len() {
-            break;
         }
     }
-
-    Ok(tx.len() - base)
 }
 
 fn get_possible_candidates(grid: &Grid<Cell>, p: IVec2) -> impl Iterator<Item = Cell> {
