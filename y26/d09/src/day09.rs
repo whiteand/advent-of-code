@@ -311,7 +311,7 @@ fn iter_full_wire(grid: &Grid<Cell>, current: IVec2) -> impl Iterator<Item = (IV
 
 struct Decision {
     wire_sets_after: GridDisjointSets,
-    transition: Transaction,
+    transaction: Transaction,
 }
 
 #[derive(Debug)]
@@ -363,7 +363,6 @@ impl Part2 {
             .unwrap_or(&self.initial_wires_sets)
     }
 
-    // #[tracing::instrument(skip(self))]
     fn remaining_damaged(&self) -> impl Iterator<Item = (IVec2, Cell)> {
         self.grid
             .entries()
@@ -371,21 +370,8 @@ impl Part2 {
             .map(|x| (x.0, *x.1))
     }
 
-    // #[tracing::instrument(skip(self))]
     fn finished(&self) -> bool {
         self.remaining_damaged().take(1).count() == 0
-    }
-
-    // #[tracing::instrument(skip(self))]
-    fn get_wire_end(&self, wire_pos: IVec2) -> Option<WirePtr> {
-        let grid = &self.grid;
-        assert!(grid.get_copy(wire_pos).unwrap().is_wire());
-
-        WirePtr::new(grid, wire_pos, 0)
-            .iter(grid)
-            .take_while(|x| x.0.current != wire_pos)
-            .last()
-            .map(|x| x.0)
     }
 
     // #[tracing::instrument(skip(self))]
@@ -402,8 +388,14 @@ impl Part2 {
                 .map(|member| wire_sets.member_to_vec(member))
                 .filter(|pos| self.grid.get_copy(*pos).unwrap().is_wire()),
         );
+        let thread_offset = self.threads.len();
         for wire_pos in self.scratch_positions.drain(..).collect_vec() {
-            let Some(wire_end) = self.get_wire_end(wire_pos) else {
+            let Some(wire_end) = WirePtr::new(&self.grid, wire_pos, 0)
+                .iter(&self.grid)
+                .take_while(|x| x.0.current != wire_pos)
+                .last()
+                .map(|x| x.0)
+            else {
                 return Err(SolutionError::Contradiction);
             };
 
@@ -434,23 +426,27 @@ impl Part2 {
 
             // tracing::info!(?wire_end, ?self.possible_cells, "found possible");
 
-            let scores = self
-                .possible_cells
-                .iter()
-                .copied()
-                .collect_vec()
-                .into_iter()
-                .map(|x| self.eval(x, wire_end))
-                .collect_vec();
-
-            for (i, x) in self.possible_cells.drain(..).enumerate() {
+            for x in self.possible_cells.drain(..) {
                 self.threads.push(SolutionThread {
-                    score: scores[i],
+                    score: 0,
                     previous_decisions_amount: self.made_decisions.len(),
                     cell: x,
                     position: wire_end,
                 });
             }
+        }
+
+        let scores_inputs = self.threads[thread_offset..]
+            .iter()
+            .map(|t| (t.cell, t.position))
+            .collect_vec();
+        let scores = scores_inputs
+            .into_iter()
+            .map(|t| self.eval(t.0, t.1))
+            .collect_vec();
+
+        for (i, t) in self.threads[thread_offset..].iter_mut().enumerate() {
+            t.score = scores[i];
         }
 
         Ok(())
@@ -469,7 +465,7 @@ impl Part2 {
 
     // #[tracing::instrument(skip(self, decision))]
     fn rollback_decision(&mut self, decision: Decision) {
-        decision.transition.rollback(&mut self.grid);
+        decision.transaction.rollback(&mut self.grid);
         // self.print();
     }
 
@@ -550,7 +546,7 @@ impl Part2 {
 
         Ok(Decision {
             wire_sets_after,
-            transition: tx,
+            transaction: tx,
         })
     }
 
