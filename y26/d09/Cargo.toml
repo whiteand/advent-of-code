@@ -15,6 +15,7 @@ tracing = { workspace = true }
 strum = { version = "0.28", features = ["derive"] }
 colored = { workspace = true }
 pathfinding = { workspace = true }
+derive_more = { version = "2.1.0", features = ["from", "is_variant"] }
 
 [dev-dependencies]
 divan = { workspace = true }

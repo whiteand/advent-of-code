@@ -6,11 +6,19 @@ use nom::{AsBytes, AsChar};
 
 use crate::grid::Grid;
 
-/// Trims a string and returns a grid built over it.
-pub fn ascii_grid(file_content: &str) -> Grid<u8> {
+pub fn ascii_grid<T>(file_content: &str) -> Grid<T>
+where
+    T: TryFrom<u8>,
+    T::Error: std::fmt::Debug,
+{
     file_content
         .lines()
-        .map(|line| line.as_bytes().iter().copied())
+        .map(|line| {
+            line.as_bytes()
+                .iter()
+                .copied()
+                .map(|b| T::try_from(b).unwrap())
+        })
         .collect()
 }
 

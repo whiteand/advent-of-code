@@ -1,5 +1,6 @@
 pub mod algo;
 pub mod array_2d;
+pub mod ascii_enum;
 mod binary_search;
 pub mod bitfield;
 pub mod disjoint_set;

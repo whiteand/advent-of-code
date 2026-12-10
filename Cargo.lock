@@ -3755,6 +3755,7 @@ version = "0.1.0"
 dependencies = [
  "advent_utils",
  "colored",
+ "derive_more",
  "divan",
  "itertools 0.15.0",
  "pathfinding",

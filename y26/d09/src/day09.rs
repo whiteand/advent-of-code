@@ -1,5 +1,6 @@
 use std::collections::{HashSet, VecDeque};
 
+use advent_utils::ascii_enum;
 use advent_utils::disjoint_set::GridDisjointSets;
 use advent_utils::glam::IVec2;
 use advent_utils::grid::{NonDiagonal, ToAsciiChar};
@@ -7,24 +8,18 @@ use advent_utils::math::PerNonDiagonalDirection;
 use advent_utils::{grid::Grid, parse::ascii_grid};
 use colored::Color;
 use itertools::Itertools;
-use strum::{Display, FromRepr};
+use strum::Display;
 
-#[derive(Copy, Clone, PartialEq, Eq, FromRepr)]
-#[repr(u8)]
-enum Cell {
-    Obstruction = b'#',
-    Damaged = b'.',
-    Vertical = b'|',
-    Horizontal = b'-',
-    BottomRight = b'F',
-    BottomLeft = b'7',
-    TopRight = b'L',
-    TopLeft = b'J',
-}
-
-impl std::fmt::Debug for Cell {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", char::from(*self as u8))
+ascii_enum! {
+    Cell {
+        Obstruction = b'#',
+        Damaged = b'.',
+        Vertical = b'|',
+        Horizontal = b'-',
+        BottomRight = b'F',
+        BottomLeft = b'7',
+        TopRight = b'L',
+        TopLeft = b'J',
     }
 }
 
@@ -51,9 +46,6 @@ impl Cell {
                 | Cell::TopRight
                 | Cell::TopLeft
         )
-    }
-    fn is_damaged(self) -> bool {
-        self == Cell::Damaged
     }
     fn connects(self) -> Option<[IVec2; 2]> {
         match self {
@@ -226,12 +218,6 @@ fn get_possible_candidates(
     ]
     .into_iter()
     .filter(move |x| can_place(neighbours, *x))
-}
-
-impl ToAsciiChar for Cell {
-    fn to_ascii_char(&self) -> u8 {
-        *self as u8
-    }
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Hash)]

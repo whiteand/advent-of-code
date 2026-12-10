@@ -36,13 +36,31 @@ fn main() {
     let mut instant = std::time::Instant::now();
 
     let result = part1(&input);
-    println!("Part 1: {}", result);
-    println!("Time: {:?}", instant.elapsed());
+    let duration =instant.elapsed();
+    println!(
+        "Part 1: {} {}",
+        result,
+        if false {
+            "OK".green()
+        } else {
+            "ERROR".red()
+        }
+    );
+    println!("Time: {:?}", duration);
 
     println!();
 
     instant = std::time::Instant::now();
     let result = part2(&input);
-    println!("Part 2: {}", result);
-    println!("Time: {:?}", instant.elapsed());
+    let duration = instant.elapsed();
+    println!(
+        "Part 2: {} {}",
+        result,
+        if false {
+            "OK".green()
+        } else {
+            "ERROR".red()
+        }
+    );
+    println!("Time: {:?}", duration);
 }

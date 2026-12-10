@@ -5,29 +5,20 @@ use std::{
 };
 
 use advent_utils::{
-    define_ascii_debug,
+    ascii_enum,
     glam::IVec2,
     grid::{Grid, NonDiagonal, ToAsciiChar},
     parse,
 };
-use derive_more::{Deref, DerefMut, IsVariant};
+use derive_more::{Deref, DerefMut};
 use itertools::Itertools;
-use strum::FromRepr;
 
-#[derive(FromRepr, IsVariant, Copy, Clone, PartialEq, Eq)]
-#[repr(u8)]
-enum Cell {
-    Path = b'.',
-    Crystal = b'#',
-    Robot = b'@',
-    Shelter = b'S',
-}
-
-define_ascii_debug!(Cell);
-
-impl ToAsciiChar for Cell {
-    fn to_ascii_char(&self) -> u8 {
-        *self as u8
+ascii_enum! {
+    Cell {
+        Path = b'.',
+        Crystal = b'#',
+        Robot = b'@',
+        Shelter = b'S'
     }
 }
 
@@ -71,12 +62,8 @@ impl Part2State {
                 .all(|res| { res[0].distance_squared(res[1]) > 1 })
         );
 
-        // tracing::info!(?dir, "start movement");
         let mut res = self.clone();
-        // res.print(region);
         res.move_robots_mut(region, dir);
-        // tracing::info!(?dir, "end movement");
-        // res.print(region);
         res
     }
     fn move_robots_mut(&mut self, region: &Region, dir: IVec2) {
@@ -88,10 +75,6 @@ impl Part2State {
                 .all(|res| { res[0].distance_squared(res[1]) > 1 })
         );
         for r in self.robots.iter_mut() {
-            // if region.get(*r).is_shelter() {
-            //     // tracing::info!(?r, "not moving");
-            //     continue;
-            // }
             let next_pos = *r + dir;
             let next_cell = region.get(next_pos);
 
@@ -125,7 +108,7 @@ impl Region {
             robots: self.robots.iter().copied().collect(),
         };
 
-        let (_, n) = pathfinding::prelude::astar(
+        pathfinding::prelude::astar(
             &start,
             |s| NonDiagonal::directions().map(|d| (s.move_robots(self, d), 1)),
             {
@@ -134,9 +117,8 @@ impl Region {
             },
             |s| s.is_finished(self),
         )
-        .unwrap();
-
-        n
+        .map(|(_, cost)| cost)
+        .unwrap()
     }
 
     fn calculate_min_distances(
@@ -217,9 +199,7 @@ pub fn part2(file_content: &str) -> usize {
     file_content
         .trim()
         .split("\n\n")
-        .map(|region| {
-            Region::from(parse::ascii_grid(region.trim()).map(|x, _| Cell::from_repr(*x).unwrap()))
-        })
+        .map(|region| Region::from(parse::ascii_grid::<Cell>(region.trim())))
         .map(|region| region.get_part2_instructions())
         .product()
 }
