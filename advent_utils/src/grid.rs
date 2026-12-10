@@ -694,6 +694,19 @@ pub trait ToAsciiChar {
     fn to_ascii_char(&self) -> u8;
 }
 
+#[macro_export]
+macro_rules! define_ascii_debug {
+    ($($t:ty),*) => {
+        $(
+            impl std::fmt::Debug for $t {
+                fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                    write!(f, "{}", char::from(self.to_ascii_char()))
+                }
+            }
+        )*
+    }
+}
+
 impl ToAsciiChar for bool {
     fn to_ascii_char(&self) -> u8 {
         if *self {

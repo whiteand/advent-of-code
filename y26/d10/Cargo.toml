@@ -20,6 +20,7 @@ derive_more = { version = "2.1.1", features = [
     "deref",
     "deref_mut",
 ] }
+pathfinding = { workspace = true }
 
 
 [dev-dependencies]

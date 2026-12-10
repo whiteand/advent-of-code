@@ -1,0 +1,13 @@
+Initial 
+
+Timer precision: 41 ns
+y26d10    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  73.54 µs      │ 168.9 µs      │ 85.29 µs      │ 90.3 µs       │ 100     │ 100
+╰─ part2  379 ms        │ 510.1 ms      │ 385.8 ms      │ 397.9 ms      │ 100     │ 100
+
+After disabling assertions
+
+Timer precision: 41 ns
+y26d10    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  80.08 µs      │ 174.8 µs      │ 87.35 µs      │ 92.33 µs      │ 100     │ 100
+╰─ part2  85.61 ms      │ 97.01 ms      │ 86.59 ms      │ 87.32 ms      │ 100     │ 100
