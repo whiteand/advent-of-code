@@ -1,0 +1,31 @@
+[package]
+name = "y26d10"
+version = "0.1.0"
+edition = "2024"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[dependencies]
+advent_utils = { workspace = true }
+itertools = { workspace = true }
+rstest = { workspace = true }
+tracing-chrome = { workspace = true }
+tracing-subscriber = { workspace = true }
+tracing = { workspace = true }
+strum = { workspace = true }
+colored = { workspace = true }
+derive_more = { version = "2.1.1", features = [
+    "from",
+    "is_variant",
+    "deref",
+    "deref_mut",
+] }
+
+
+[dev-dependencies]
+divan = { workspace = true }
+
+[[bench]]
+name = "y26d10"
+path = "benches/y26d10.rs"
+harness = false
