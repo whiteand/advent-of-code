@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use advent_utils::{
     glam::IVec2,
     grid::{Grid, ToAsciiChar},
+    math::PerNonDiagonalDirection,
     parse,
 };
 use derive_more::{Deref, DerefMut, IsVariant};
@@ -11,24 +12,11 @@ use strum::FromRepr;
 
 #[derive(FromRepr, IsVariant, Copy, Clone, PartialEq, Eq)]
 #[repr(u8)]
-enum InputCell {
-    Path = b'.',
-    Crystals = b'#',
-    Robot = b'@',
-    Shelter = b'S',
-}
-
-impl ToAsciiChar for InputCell {
-    fn to_ascii_char(&self) -> u8 {
-        *self as u8
-    }
-}
-
-#[derive(FromRepr, IsVariant, Copy, Clone, PartialEq, Eq)]
-#[repr(u8)]
 enum Cell {
     Path = b'.',
-    Crystals = b'#',
+    Crystal = b'#',
+    Robot = b'@',
+    Shelter = b'S',
 }
 
 impl ToAsciiChar for Cell {
@@ -51,64 +39,94 @@ impl Region {
         println!(
             "{}",
             self.grid
-                .map(|x, pos| {
-                    if self.robots.contains(&pos) {
-                        return (InputCell::Robot, colored::Color::Blue);
-                    }
-                    if self.shelters.contains(&pos) {
-                        return (InputCell::Shelter, colored::Color::Yellow);
-                    }
+                .map(|x, _| {
                     match x {
-                        Cell::Path => (InputCell::Path, colored::Color::Black),
-                        Cell::Crystals => (InputCell::Crystals, colored::Color::White),
+                        Cell::Robot => (Cell::Robot, colored::Color::Green),
+                        Cell::Path => (Cell::Path, colored::Color::Black),
+                        Cell::Crystal => (Cell::Crystal, colored::Color::White),
+                        Cell::Shelter => (Cell::Shelter, colored::Color::Yellow),
                     }
                 })
                 .render_colored_ascii()
         );
     }
+
+    fn get(&self, pos: IVec2) -> Cell {
+        self.grid.get_copy(pos).unwrap_or(Cell::Crystal)
+    }
+
+    fn neighbours(&self, pos: IVec2) -> PerNonDiagonalDirection<Cell> {
+        PerNonDiagonalDirection::from_fn(|d| self.get(pos + d))
+    }
+
+    fn adjacent_free_tiles(&self, pos: IVec2) -> impl Iterator<Item = IVec2> {
+        self.neighbours(pos)
+            .all()
+            .map(|(a, b)| match b {
+                Cell::Path => Some(a),
+                Cell::Shelter => Some(a),
+                _ => None,
+            })
+            .into_iter()
+            .flatten()
+    }
+
+    fn has_shelter_at(&self, pos: IVec2) -> bool {
+        self.shelters.contains(&pos)
+    }
+    fn move_robot(&mut self, old_pos: IVec2, dir: IVec2) -> bool {
+        assert!(self.get(old_pos).is_robot());
+        let default_tile = if self.has_shelter_at(old_pos) {
+            Cell::Shelter
+        } else {
+            Cell::Path
+        };
+        self.set(old_pos, default_tile);
+        let new_pos = old_pos + dir;
+        assert!(self.get(new_pos).is_path() || self.get(new_pos).is_shelter());
+        self.set(new_pos, Cell::Robot);
+        true
+    }
+
+    fn get_part1_instructions(&mut self) -> usize {
+        0
+    }
 }
 
-impl From<Grid<InputCell>> for Region {
-    fn from(value: Grid<InputCell>) -> Self {
+impl From<Grid<Cell>> for Region {
+    fn from(value: Grid<Cell>) -> Self {
         let grid = value.map(|x, _| match x {
-            InputCell::Path => Cell::Path,
-            InputCell::Crystals => Cell::Crystals,
-            InputCell::Robot => Cell::Path,
-            InputCell::Shelter => Cell::Path,
+            Cell::Path => Cell::Path,
+            Cell::Crystal => Cell::Crystal,
+            Cell::Robot => Cell::Path,
+            Cell::Shelter => Cell::Path,
         });
         let robots = value
             .entries_copy()
             .filter_map(|(p, x)| x.is_robot().then_some(p))
             .collect();
 
-        let shelters = value
-            .entries_copy()
-            .filter_map(|(p, x)| x.is_shelter().then_some(p))
-            .collect();
-
         Self {
             grid,
-            shelters,
             robots,
+            shelters: value
+                .entries_copy()
+                .filter_map(|(p, x)| x.is_shelter().then_some(p))
+                .collect(),
         }
     }
 }
 
 #[tracing::instrument(skip(file_content))]
 pub fn part1(file_content: &str) -> usize {
-    let regions = file_content
+    file_content
         .trim()
         .split("\n\n")
         .map(|region| {
-            Region::from(
-                parse::ascii_grid(region.trim()).map(|x, _| InputCell::from_repr(*x).unwrap()),
-            )
+            Region::from(parse::ascii_grid(region.trim()).map(|x, _| Cell::from_repr(*x).unwrap()))
         })
-        .collect_vec();
-
-    regions[0].print();
-
-    file_content.len()
+        .map(|mut region| region.get_part1_instructions())
+        .sum()
 }
 #[tracing::instrument(skip(file_content))]
 pub fn part2(file_content: &str) -> usize {
