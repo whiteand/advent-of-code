@@ -73,7 +73,7 @@ fn position_factor(v: IVec2) -> usize {
 
 // #[tracing::instrument(skip(file_content))]
 pub fn part1(file_content: &str) -> usize {
-    let mut grid = ascii_grid(file_content).map(|x, _| Cell::from_repr(*x).unwrap());
+    let mut grid = ascii_grid::<Cell>(file_content);
 
     let mut inferred = Transaction::default();
     infer_grid_elements(&mut grid, &mut inferred, |_, _, _| true).unwrap();

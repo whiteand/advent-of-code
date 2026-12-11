@@ -1,5 +1,6 @@
 use std::io::Read;
 use tracing_subscriber::layer::SubscriberExt;
+use colored::Colorize;
 use y{{year}}d{{day}}::{part1, part2};
 
 
