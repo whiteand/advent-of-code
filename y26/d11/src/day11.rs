@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use advent_utils::{
     ascii_enum,
     glam::I64Vec2,
@@ -27,34 +29,67 @@ impl Linear {
     }
 }
 
-#[derive(Copy, Clone, PartialEq, Eq)]
-struct Condition(Option<Linear>);
+#[derive(Clone, PartialEq, Eq)]
+enum Condition {
+    True,
+    GreaterThanZero(Linear),
+    And(Arc<Condition>, Arc<Condition>),
+    Or(Arc<Condition>, Arc<Condition>),
+    False,
+}
 
 impl Condition {
-    fn is_true(self, value: TInt) -> bool {
-        self.0.is_none_or(|x| x.get(value) > 0)
+    fn or(&self, another: Arc<Self>) -> Arc<Self> {
+        match self {
+            Condition::True => Arc::new(Self::True),
+            Condition::False => another,
+            x => Arc::new(Self::Or(Arc::new(x.clone()), another)),
+        }
     }
-    fn is_always_true(self) -> bool {
-        self.0.is_none()
+    fn and(&self, another: Arc<Self>) -> Arc<Self> {
+        match self {
+            Condition::True => another,
+            Condition::False => Arc::new(Self::False),
+            x => Arc::new(Self::And(Arc::new(x.clone()), another)),
+        }
+    }
+    fn is_true(&self, value: TInt) -> bool {
+        match self {
+            Condition::True => true,
+            Condition::GreaterThanZero(linear) => linear.get(value) > 0,
+            Condition::And(a, b) => a.is_true(value) && b.is_true(value),
+            Condition::Or(a, b) => a.is_true(value) || b.is_true(value),
+            Condition::False => false,
+        }
+    }
+    fn is_always_true(&self) -> bool {
+        matches!(&self, Condition::True)
     }
 }
 
 impl std::fmt::Debug for Condition {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self.0 {
-            Some(a) => {
-                if a.0.x < 0 {
-                    write!(f, "acc < {}", a.0.y)
+        match self {
+            Condition::True => write!(f, "true"),
+            Condition::GreaterThanZero(Linear(linear)) => {
+                if linear.x < 0 {
+                    write!(f, "acc < {}", linear.y)
                 } else {
-                    write!(f, "acc > {}", -a.0.y)
+                    write!(f, "acc > {}", -linear.y)
                 }
             }
-            None => write!(f, "true"),
+            Condition::And(a, b) => {
+                write!(f, "({:?}) && ({:?}) ", a, b)
+            }
+            Condition::Or(a, b) => {
+                write!(f, "({:?}) || ({:?}) ", a, b)
+            }
+            Condition::False => write!(f, "false"),
         }
     }
 }
 
-#[derive(Copy, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 struct Instruction {
     expr: Linear,
     condition: Condition,
@@ -141,8 +176,10 @@ fn parse_instructions(mut input: &str) -> winnow::Result<Vec<Instruction>> {
         preceded(
             "acc ",
             alt((
-                preceded("> ", dec_int).map(|x: TInt| Condition(Some(Linear(TVec2::new(1, -x))))),
-                preceded("< ", dec_int).map(|x: TInt| Condition(Some(Linear(TVec2::new(-1, x))))),
+                preceded("> ", dec_int)
+                    .map(|x: TInt| Condition::GreaterThanZero(Linear(TVec2::new(1, -x)))),
+                preceded("< ", dec_int)
+                    .map(|x: TInt| Condition::GreaterThanZero(Linear(TVec2::new(-1, x)))),
             )),
         ),
     );
@@ -156,7 +193,7 @@ fn parse_instructions(mut input: &str) -> winnow::Result<Vec<Instruction>> {
             .map(|(expr, condition)| Instruction { expr, condition }),
             preceded("acc = ", parse_expr()).map(|expr| Instruction {
                 expr,
-                condition: Condition(None),
+                condition: Condition::True,
             }),
         )),
     );
