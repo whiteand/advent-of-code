@@ -13,6 +13,13 @@ tracing-chrome = { workspace = true }
 tracing-subscriber = { workspace = true }
 tracing = { workspace = true }
 colored = { workspace = true }
+strum = { workspace = true }
+derive_more = { version = "2.1.1", features = [
+    "from",
+    "is_variant",
+    "deref",
+    "deref_mut",
+] }
 
 [dev-dependencies]
 divan = { workspace = true }

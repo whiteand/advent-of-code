@@ -1,12 +1,14 @@
 use advent_utils::{
-    glam::IVec2,
+    ascii_enum,
+    glam::I64Vec2,
     winnow::{self, ascii::newline},
 };
 
-type TInt = i32;
+type TInt = i64;
+type TVec2 = I64Vec2;
 
 #[derive(Copy, Clone, PartialEq, Eq, Hash)]
-struct Linear(IVec2);
+struct Linear(I64Vec2);
 impl std::fmt::Debug for Linear {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         if self.0.x == -1 {
@@ -52,9 +54,59 @@ impl std::fmt::Debug for Condition {
     }
 }
 
+#[derive(Copy, Clone, PartialEq)]
 struct Instruction {
     expr: Linear,
     condition: Condition,
+}
+
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+struct Cpu {
+    acc: TInt,
+    ip: usize,
+}
+
+ascii_enum! {
+    TickResult {
+        Finished = b'F',
+        Ignored = b'I',
+        Executed = b'E',
+    }
+}
+
+impl Cpu {
+    fn new(acc: TInt) -> Self {
+        Self { acc, ip: 0 }
+    }
+    fn start<'t>(&'t mut self, program: &'t [Instruction], ip: usize) -> Process<'t> {
+        self.ip = ip;
+        Process { cpu: self, program }
+    }
+    fn tick(&mut self, program: &[Instruction]) -> TickResult {
+        let Some(instruction) = program.get(self.ip) else {
+            return TickResult::Finished;
+        };
+        if instruction.condition.is_true(self.acc) {
+            let value = instruction.expr.get(self.acc);
+            self.acc = value;
+            self.ip += 1;
+            TickResult::Executed
+        } else {
+            self.ip += 1;
+            TickResult::Ignored
+        }
+    }
+}
+
+struct Process<'t> {
+    cpu: &'t mut Cpu,
+    program: &'t [Instruction],
+}
+
+impl Process<'_> {
+    fn tick(&mut self) -> TickResult {
+        self.cpu.tick(self.program)
+    }
 }
 
 impl std::fmt::Debug for Instruction {
@@ -79,8 +131,8 @@ fn parse_instructions(mut input: &str) -> winnow::Result<Vec<Instruction>> {
         winnow::combinator::trace(
             "parse_expr",
             alt((
-                preceded("acc + ", dec_int).map(|x: TInt| Linear(IVec2::new(1, x))),
-                terminated(dec_int, " - acc").map(|x: TInt| Linear(IVec2::new(-1, x))),
+                preceded("acc + ", dec_int).map(|x: TInt| Linear(TVec2::new(1, x))),
+                terminated(dec_int, " - acc").map(|x: TInt| Linear(TVec2::new(-1, x))),
             )),
         )
     };
@@ -89,8 +141,8 @@ fn parse_instructions(mut input: &str) -> winnow::Result<Vec<Instruction>> {
         preceded(
             "acc ",
             alt((
-                preceded("> ", dec_int).map(|x: TInt| Condition(Some(Linear(IVec2::new(1, -x))))),
-                preceded("< ", dec_int).map(|x: TInt| Condition(Some(Linear(IVec2::new(-1, x))))),
+                preceded("> ", dec_int).map(|x: TInt| Condition(Some(Linear(TVec2::new(1, -x))))),
+                preceded("< ", dec_int).map(|x: TInt| Condition(Some(Linear(TVec2::new(-1, x))))),
             )),
         ),
     );
@@ -114,10 +166,19 @@ fn parse_instructions(mut input: &str) -> winnow::Result<Vec<Instruction>> {
 }
 
 #[tracing::instrument(skip(file_content))]
-pub fn part1(file_content: &str) -> usize {
+pub fn part1(file_content: &str) -> TInt {
     let instructions = parse_instructions(file_content).unwrap();
-    dbg!(&instructions);
-    file_content.len()
+    let mut cpu = Cpu::new(2026);
+    let mut process = cpu.start(&instructions, 0);
+    loop {
+        match process.tick() {
+            TickResult::Finished => {
+                break;
+            }
+            _ => continue,
+        }
+    }
+    cpu.acc
 }
 
 #[tracing::instrument(skip(file_content))]

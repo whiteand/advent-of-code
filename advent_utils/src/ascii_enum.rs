@@ -9,11 +9,11 @@ macro_rules! ascii_enum {
 
         impl std::fmt::Debug for $t {
             fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                write!(f, "{}", char::from(self.to_ascii_char()))
+                write!(f, "{}", char::from($crate::grid::ToAsciiChar::to_ascii_char(self)))
             }
         }
 
-        impl ToAsciiChar for $t {
+        impl $crate::grid::ToAsciiChar for $t {
             fn to_ascii_char(&self) -> u8 {
                 *self as u8
             }

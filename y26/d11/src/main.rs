@@ -39,7 +39,7 @@ fn main() {
     println!(
         "Part 1: {} {}",
         result,
-        if result == 0 {
+        if result == 52441359 {
             "OK".green()
         } else {
             "ERROR".red()
