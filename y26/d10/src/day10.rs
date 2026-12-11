@@ -7,7 +7,7 @@ use std::{
 use advent_utils::{
     ascii_enum,
     glam::IVec2,
-    grid::{Grid, NonDiagonal, ToAsciiChar},
+    grid::{Grid, NonDiagonal},
     parse,
 };
 use derive_more::{Deref, DerefMut};

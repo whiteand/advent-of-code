@@ -3,7 +3,7 @@ use std::collections::{HashSet, VecDeque};
 use advent_utils::ascii_enum;
 use advent_utils::disjoint_set::GridDisjointSets;
 use advent_utils::glam::IVec2;
-use advent_utils::grid::{NonDiagonal, ToAsciiChar};
+use advent_utils::grid::NonDiagonal;
 use advent_utils::math::PerNonDiagonalDirection;
 use advent_utils::{grid::Grid, parse::ascii_grid};
 use colored::Color;

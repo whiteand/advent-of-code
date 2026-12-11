@@ -744,19 +744,6 @@ impl<T: ToAsciiChar> Grid<T> {
 }
 
 impl<T: ToAsciiChar> Grid<(T, colored::Color)> {
-    pub fn render_ascii(&self) -> String {
-        let mut res = String::with_capacity(self.arr.len() + self.row_start_indexes.len() + 1);
-        for row in self.rows() {
-            res.extend(
-                row.iter()
-                    .map(|x| ToAsciiChar::to_ascii_char(&x.0))
-                    .map(char::from),
-            );
-            res.push('\n');
-        }
-        res
-    }
-
     pub fn render_colored_ascii(&self) -> String {
         use colored::Colorize;
         let mut res = String::with_capacity(self.arr.len() + self.row_start_indexes.len() + 1);
@@ -947,13 +934,13 @@ mod tests {
     }
     #[test]
     fn test_rows_mut_len() {
-        let mut grid = crate::parse::ascii_grid("123\n456\n789");
+        let mut grid = crate::parse::ascii_grid::<u8>("123\n456\n789");
         let x = grid.rows_mut().len();
         assert_eq!(x, 3);
     }
     #[test]
     fn test_rows_mut_nth_1() {
-        let mut grid = crate::parse::ascii_grid("123\n456\n789\nabc");
+        let mut grid = crate::parse::ascii_grid::<u8>("123\n456\n789\nabc");
         let mut it = grid.rows_mut();
         let xs = it.nth(1).unwrap();
         for x in xs {
@@ -981,16 +968,16 @@ mod tests {
     }
     #[test]
     fn test_coords_iter_len() {
-        let grid = crate::parse::ascii_grid("123\n456\n789\nabc");
+        let grid = crate::parse::ascii_grid::<u8>("123\n456\n789\nabc");
         let it = grid.coords();
         assert_eq!(it.len(), 12);
-        let grid = crate::parse::ascii_grid("123\n45\n789\nabc");
+        let grid = crate::parse::ascii_grid::<u8>("123\n45\n789\nabc");
         let it = grid.coords();
         assert_eq!(it.len(), 11);
     }
     #[test]
     fn test_coords_iter() {
-        let grid = crate::parse::ascii_grid("123\n456\n789\nabc");
+        let grid = crate::parse::ascii_grid::<u8>("123\n456\n789\nabc");
         let it = grid.coords().collect_vec();
         assert_eq!(
             it,

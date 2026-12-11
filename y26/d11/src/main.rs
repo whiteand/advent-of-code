@@ -55,7 +55,7 @@ fn main() {
     println!(
         "Part 2: {} {}",
         result,
-        if result == 0 {
+        if result == 157223181032294 {
             "OK".green()
         } else {
             "ERROR".red()

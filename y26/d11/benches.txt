@@ -1,0 +1,5 @@
+     Running benches/y26d11.rs (target/release/deps/y26d11-3b204051a6eae880)
+Timer precision: 41 ns
+y26d11    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+├─ part1  19.08 µs      │ 73.7 µs       │ 19.2 µs       │ 20.27 µs      │ 100     │ 100
+╰─ part2  20.97 ms      │ 24.36 ms      │ 21.09 ms      │ 21.18 ms      │ 100     │ 100
