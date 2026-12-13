@@ -387,7 +387,7 @@ struct Cpu {
 }
 
 ascii_enum! {
-    TickResult {
+    enum TickResult {
         Finished = b'F',
         Ignored = b'I',
         Executed = b'E',

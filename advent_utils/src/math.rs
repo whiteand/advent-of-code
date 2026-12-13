@@ -11,6 +11,7 @@ mod turn;
 
 use glam::{I64Vec2, IVec2};
 pub use per_non_diagonal::PerNonDiagonalDirection;
+pub use per_non_diagonal::PerNonDiagonalDirectionCombinations;
 pub use rat::Rat;
 pub use rat_vec2::Vec2;
 pub use rat_vec3::Vec3;

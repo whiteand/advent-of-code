@@ -1,0 +1,3 @@
+Timer precision: 41 ns
+y26d12    fastest       │ slowest       │ median        │ mean          │ samples │ iters
+╰─ part1  39.76 ms      │ 42.39 ms      │ 39.94 ms      │ 40.16 ms      │ 100     │ 100

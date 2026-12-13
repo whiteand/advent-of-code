@@ -14,7 +14,7 @@ use derive_more::{Deref, DerefMut};
 use itertools::Itertools;
 
 ascii_enum! {
-    Cell {
+    enum Cell {
         Path = b'.',
         Crystal = b'#',
         Robot = b'@',

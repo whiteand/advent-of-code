@@ -11,7 +11,7 @@ use itertools::Itertools;
 use strum::Display;
 
 ascii_enum! {
-    Cell {
+    enum Cell {
         Obstruction = b'#',
         Damaged = b'.',
         Vertical = b'|',

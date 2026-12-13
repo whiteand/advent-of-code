@@ -1,7 +1,9 @@
 use std::ops::Range;
 
-use glam::IVec2;
+use glam::{I16Vec2, I64Vec2, I8Vec2, ISizeVec2, IVec2};
 use itertools::Itertools;
+
+use crate::ascii_enum;
 
 #[derive(PartialEq, Eq, Hash, Clone, Default)]
 pub struct Grid<T> {
@@ -9,212 +11,28 @@ pub struct Grid<T> {
     row_start_indexes: Vec<usize>,
 }
 
-impl<T: std::fmt::Debug> std::fmt::Debug for Grid<T> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        writeln!(f, "[")?;
-        for row in self.rows() {
-            writeln!(f, " {:?}", row)?;
-        }
-        writeln!(f, "]")
-    }
-}
-
-#[derive(Clone)]
-struct RowsRangesIter<'t> {
-    row_start_indexes: &'t [usize],
-    arr_len: usize,
-}
-
-impl<'t> Iterator for RowsRangesIter<'t> {
-    type Item = Range<usize>;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        let (a, b) = self.row_start_indexes.split_first()?;
-        self.row_start_indexes = b;
-        Some(*a..b.first().copied().unwrap_or(self.arr_len))
-    }
-
-    fn nth(&mut self, n: usize) -> Option<Self::Item> {
-        let (_, suffix) = self.row_start_indexes.split_at_checked(n)?;
-        self.row_start_indexes = suffix;
-        self.next()
-    }
-
-    fn size_hint(&self) -> (usize, Option<usize>) {
-        let len = self.len();
-        (len, Some(len))
-    }
-}
-
-impl<'t> DoubleEndedIterator for RowsRangesIter<'t> {
-    fn next_back(&mut self) -> Option<Self::Item> {
-        let (last, init) = self.row_start_indexes.split_last()?;
-        self.row_start_indexes = init;
-        let len = self.arr_len;
-        self.arr_len = *last;
-        Some(*last..len)
-    }
-}
-
-impl<'t> ExactSizeIterator for RowsRangesIter<'t> {
-    fn len(&self) -> usize {
-        self.row_start_indexes.len()
-    }
-}
-
-struct RowsMutIter<'t, T> {
-    remaining: &'t mut [T],
-    rows_ranges: RowsRangesIter<'t>,
-}
-
-impl<'t, T> RowsMutIter<'t, T> {
-    pub fn new(row_start_indexes: &'t [usize], remaining: &'t mut [T]) -> Self {
-        Self {
-            rows_ranges: RowsRangesIter {
-                row_start_indexes,
-                arr_len: remaining.len(),
-            },
-            remaining,
-        }
-    }
-
-    fn take_prefix(&mut self, prefix_len: usize) -> &'t mut [T] {
-        let (prefix, suffix) = self.remaining.split_at_mut(prefix_len);
-
-        self.remaining = unsafe { std::mem::transmute::<&mut [T], &mut [T]>(suffix) };
-
-        unsafe { std::mem::transmute::<&mut [T], &mut [T]>(prefix) }
-    }
-    fn take_suffix(&mut self, suffix_len: usize) -> &'t mut [T] {
-        let (prefix, suffix) = self
-            .remaining
-            .split_at_mut(self.remaining.len() - suffix_len);
-
-        self.remaining = unsafe { std::mem::transmute::<&mut [T], &mut [T]>(prefix) };
-
-        unsafe { std::mem::transmute::<&mut [T], &mut [T]>(suffix) }
-    }
-}
-
-impl<'t, T> Iterator for RowsMutIter<'t, T> {
-    type Item = &'t mut [T];
-
-    fn next(&mut self) -> Option<Self::Item> {
-        let row_range = self.rows_ranges.next()?;
-
-        let prefix = self.take_prefix(row_range.len());
-
-        Some(prefix)
-    }
-    fn size_hint(&self) -> (usize, Option<usize>) {
-        self.rows_ranges.size_hint()
-    }
-    fn nth(&mut self, n: usize) -> Option<Self::Item> {
-        if n == 0 {
-            self.next()
-        } else if n == 1 {
-            let first = self.rows_ranges.next()?;
-            self.take_prefix(first.len());
-            self.next()
-        } else {
-            let first = self.rows_ranges.next()?;
-            let last_skipped = self.rows_ranges.nth(n - 2)?;
-            let skipped_len = last_skipped.end - first.start;
-            self.take_prefix(skipped_len);
-            self.next()
-        }
-    }
-}
-
-impl<'t, T> ExactSizeIterator for RowsMutIter<'t, T> {
-    fn len(&self) -> usize {
-        self.rows_ranges.len()
-    }
-}
-
-impl<'t, T> DoubleEndedIterator for RowsMutIter<'t, T> {
-    fn next_back(&mut self) -> Option<Self::Item> {
-        let last_range = self.rows_ranges.next_back()?;
-        let suffix = self.take_suffix(last_range.len());
-        Some(suffix)
-    }
-}
-
-#[derive(Clone)]
-struct RowsLengthsIter<'t> {
-    rows_range_it: RowsRangesIter<'t>,
-}
-impl Iterator for RowsLengthsIter<'_> {
-    type Item = usize;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        self.rows_range_it.next().map(|x| x.len())
-    }
-    fn nth(&mut self, index: usize) -> Option<Self::Item> {
-        self.rows_range_it.nth(index).map(|x| x.len())
-    }
-    fn size_hint(&self) -> (usize, Option<usize>) {
-        let len = self.len();
-        (len, Some(len))
-    }
-}
-impl DoubleEndedIterator for RowsLengthsIter<'_> {
-    fn next_back(&mut self) -> Option<Self::Item> {
-        self.rows_range_it.next_back().map(|x| x.len())
-    }
-}
-
-impl ExactSizeIterator for RowsLengthsIter<'_> {
-    fn len(&self) -> usize {
-        self.rows_range_it.len()
-    }
-}
-
-#[derive(Clone)]
-struct CoordsIter<'t> {
-    row: i32,
-    current_row_columns: Range<i32>,
-    len_iter: RowsLengthsIter<'t>,
-}
-
-impl<'t> CoordsIter<'t> {
-    fn new(row_start_indexes: &'t [usize], arr_len: usize) -> Self {
-        Self {
-            row: -1,
-            current_row_columns: 0..0,
-            len_iter: RowsLengthsIter {
-                rows_range_it: RowsRangesIter {
-                    row_start_indexes,
-                    arr_len,
-                },
-            },
-        }
-    }
-}
-
-impl Iterator for CoordsIter<'_> {
-    type Item = IVec2;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        match self.current_row_columns.next() {
-            Some(c) => Some(IVec2::new(c, self.row)),
-            None => {
-                let new_len = self.len_iter.next()?;
-                self.current_row_columns = 0..new_len as i32;
-                self.row += 1;
-                self.next()
-            }
-        }
-    }
-}
-
-impl<'t> ExactSizeIterator for CoordsIter<'t> {
-    fn len(&self) -> usize {
-        self.current_row_columns.len() + self.len_iter.clone().sum::<usize>()
-    }
-}
-
 impl<T> Grid<T> {
+    pub fn from_fn(size: IVec2, mut f: impl FnMut(IVec2) -> T) -> Self {
+        let cols = size.x as usize;
+        let rows = size.y as usize;
+        let n = (size.x * size.y) as usize;
+        let mut arr: Vec<T> = Vec::with_capacity(n);
+        let row_start_indexes = std::iter::successors(Some(0), |x| Some(x + cols))
+            .take(rows)
+            .collect();
+        for i in 0..n {
+            let x = i % cols;
+            let y = i / cols;
+            let pos = IVec2::new(x as i32, y as i32);
+            let value = f(pos);
+            arr.push(value);
+        }
+        Self {
+            arr,
+            row_start_indexes,
+        }
+    }
+
     pub fn new(size: IVec2, value: T) -> Self
     where
         T: Copy,
@@ -348,6 +166,15 @@ impl<T> Grid<T> {
         T: Copy,
     {
         self.safe_iter_col(col).map(|x| x.copied())
+    }
+
+    pub fn iter_last_col(&self) -> impl ExactSizeIterator<Item = &T> + DoubleEndedIterator + '_ {
+        debug_assert!((0..self.rows_len()).map(|r| self.cols(r)).all_equal());
+        self.iter_col(self.cols(0) - 1)
+    }
+
+    pub fn last_row(&self) -> Option<&[T]> {
+        self.row(self.rows_len() - 1)
     }
 
     pub fn iter_col(
@@ -680,6 +507,211 @@ impl<T> Grid<T> {
     }
 }
 
+impl<T: std::fmt::Debug> std::fmt::Debug for Grid<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        writeln!(f, "[")?;
+        for row in self.rows() {
+            writeln!(f, " {:?}", row)?;
+        }
+        writeln!(f, "]")
+    }
+}
+
+#[derive(Clone)]
+struct RowsRangesIter<'t> {
+    row_start_indexes: &'t [usize],
+    arr_len: usize,
+}
+
+impl<'t> Iterator for RowsRangesIter<'t> {
+    type Item = Range<usize>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let (a, b) = self.row_start_indexes.split_first()?;
+        self.row_start_indexes = b;
+        Some(*a..b.first().copied().unwrap_or(self.arr_len))
+    }
+
+    fn nth(&mut self, n: usize) -> Option<Self::Item> {
+        let (_, suffix) = self.row_start_indexes.split_at_checked(n)?;
+        self.row_start_indexes = suffix;
+        self.next()
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        let len = self.len();
+        (len, Some(len))
+    }
+}
+
+impl<'t> DoubleEndedIterator for RowsRangesIter<'t> {
+    fn next_back(&mut self) -> Option<Self::Item> {
+        let (last, init) = self.row_start_indexes.split_last()?;
+        self.row_start_indexes = init;
+        let len = self.arr_len;
+        self.arr_len = *last;
+        Some(*last..len)
+    }
+}
+
+impl<'t> ExactSizeIterator for RowsRangesIter<'t> {
+    fn len(&self) -> usize {
+        self.row_start_indexes.len()
+    }
+}
+
+struct RowsMutIter<'t, T> {
+    remaining: &'t mut [T],
+    rows_ranges: RowsRangesIter<'t>,
+}
+
+impl<'t, T> RowsMutIter<'t, T> {
+    pub fn new(row_start_indexes: &'t [usize], remaining: &'t mut [T]) -> Self {
+        Self {
+            rows_ranges: RowsRangesIter {
+                row_start_indexes,
+                arr_len: remaining.len(),
+            },
+            remaining,
+        }
+    }
+
+    fn take_prefix(&mut self, prefix_len: usize) -> &'t mut [T] {
+        let (prefix, suffix) = self.remaining.split_at_mut(prefix_len);
+
+        self.remaining = unsafe { std::mem::transmute::<&mut [T], &mut [T]>(suffix) };
+
+        unsafe { std::mem::transmute::<&mut [T], &mut [T]>(prefix) }
+    }
+    fn take_suffix(&mut self, suffix_len: usize) -> &'t mut [T] {
+        let (prefix, suffix) = self
+            .remaining
+            .split_at_mut(self.remaining.len() - suffix_len);
+
+        self.remaining = unsafe { std::mem::transmute::<&mut [T], &mut [T]>(prefix) };
+
+        unsafe { std::mem::transmute::<&mut [T], &mut [T]>(suffix) }
+    }
+}
+
+impl<'t, T> Iterator for RowsMutIter<'t, T> {
+    type Item = &'t mut [T];
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let row_range = self.rows_ranges.next()?;
+
+        let prefix = self.take_prefix(row_range.len());
+
+        Some(prefix)
+    }
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        self.rows_ranges.size_hint()
+    }
+    fn nth(&mut self, n: usize) -> Option<Self::Item> {
+        if n == 0 {
+            self.next()
+        } else if n == 1 {
+            let first = self.rows_ranges.next()?;
+            self.take_prefix(first.len());
+            self.next()
+        } else {
+            let first = self.rows_ranges.next()?;
+            let last_skipped = self.rows_ranges.nth(n - 2)?;
+            let skipped_len = last_skipped.end - first.start;
+            self.take_prefix(skipped_len);
+            self.next()
+        }
+    }
+}
+
+impl<'t, T> ExactSizeIterator for RowsMutIter<'t, T> {
+    fn len(&self) -> usize {
+        self.rows_ranges.len()
+    }
+}
+
+impl<'t, T> DoubleEndedIterator for RowsMutIter<'t, T> {
+    fn next_back(&mut self) -> Option<Self::Item> {
+        let last_range = self.rows_ranges.next_back()?;
+        let suffix = self.take_suffix(last_range.len());
+        Some(suffix)
+    }
+}
+
+#[derive(Clone)]
+struct RowsLengthsIter<'t> {
+    rows_range_it: RowsRangesIter<'t>,
+}
+impl Iterator for RowsLengthsIter<'_> {
+    type Item = usize;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        self.rows_range_it.next().map(|x| x.len())
+    }
+    fn nth(&mut self, index: usize) -> Option<Self::Item> {
+        self.rows_range_it.nth(index).map(|x| x.len())
+    }
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        let len = self.len();
+        (len, Some(len))
+    }
+}
+impl DoubleEndedIterator for RowsLengthsIter<'_> {
+    fn next_back(&mut self) -> Option<Self::Item> {
+        self.rows_range_it.next_back().map(|x| x.len())
+    }
+}
+
+impl ExactSizeIterator for RowsLengthsIter<'_> {
+    fn len(&self) -> usize {
+        self.rows_range_it.len()
+    }
+}
+
+#[derive(Clone)]
+struct CoordsIter<'t> {
+    row: i32,
+    current_row_columns: Range<i32>,
+    len_iter: RowsLengthsIter<'t>,
+}
+
+impl<'t> CoordsIter<'t> {
+    fn new(row_start_indexes: &'t [usize], arr_len: usize) -> Self {
+        Self {
+            row: -1,
+            current_row_columns: 0..0,
+            len_iter: RowsLengthsIter {
+                rows_range_it: RowsRangesIter {
+                    row_start_indexes,
+                    arr_len,
+                },
+            },
+        }
+    }
+}
+
+impl Iterator for CoordsIter<'_> {
+    type Item = IVec2;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        match self.current_row_columns.next() {
+            Some(c) => Some(IVec2::new(c, self.row)),
+            None => {
+                let new_len = self.len_iter.next()?;
+                self.current_row_columns = 0..new_len as i32;
+                self.row += 1;
+                self.next()
+            }
+        }
+    }
+}
+
+impl<'t> ExactSizeIterator for CoordsIter<'t> {
+    fn len(&self) -> usize {
+        self.current_row_columns.len() + self.len_iter.clone().sum::<usize>()
+    }
+}
+
 impl<T> IntoIterator for Grid<T> {
     type Item = T;
 
@@ -809,10 +841,111 @@ where
 /// Represents neighbours from top, right,bottom and left.
 pub struct NonDiagonal;
 
+ascii_enum! {
+    pub enum NonDiagonalDirection {
+        Up = b'U',
+        Right = b'R',
+        Down = b'D',
+        Left = b'L',
+    }
+}
+
+impl NonDiagonalDirection {
+    pub fn all() -> [Self; 4] {
+        [Self::Up, Self::Right, Self::Down, Self::Left]
+    }
+
+    pub fn is_horizontal(self) -> bool {
+        matches!(self, Self::Left | Self::Right)
+    }
+
+    pub fn is_vertical(self) -> bool {
+        matches!(self, Self::Up | Self::Down)
+    }
+
+    pub fn opposite(self) -> Self {
+        match self {
+            Self::Up => Self::Down,
+            Self::Right => Self::Left,
+            Self::Down => Self::Up,
+            Self::Left => Self::Right,
+        }
+    }
+    pub fn as_ivec2(self) -> IVec2 {
+        match self {
+            NonDiagonalDirection::Up => IVec2::NEG_Y,
+            NonDiagonalDirection::Down => IVec2::Y,
+            NonDiagonalDirection::Left => IVec2::NEG_X,
+            NonDiagonalDirection::Right => IVec2::X,
+        }
+    }
+}
+
+impl std::cmp::PartialOrd for NonDiagonalDirection {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl std::cmp::Ord for NonDiagonalDirection {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        use std::cmp::Ordering::*;
+        use NonDiagonalDirection::*;
+        match (self, other) {
+            (Up, Up) => Equal,
+            (Right, Right) => Equal,
+            (Down, Down) => Equal,
+            (Left, Left) => Equal,
+            (Up, _) => Less,
+            (_, Up) => Greater,
+            (Right, _) => Less,
+            (_, Right) => Greater,
+            (Down, _) => Less,
+            (_, Down) => Greater,
+        }
+    }
+}
+
+impl From<NonDiagonalDirection> for IVec2 {
+    fn from(value: NonDiagonalDirection) -> Self {
+        value.as_ivec2()
+    }
+}
+
+macro_rules! impl_from_ivec {
+    ($($t:ty,)*$(,)?) => {
+        $(
+        impl TryFrom<$t> for NonDiagonalDirection {
+            type Error = String;
+
+            fn try_from(value: $t) -> Result<Self, Self::Error> {
+                use std::cmp::Ordering::*;
+                match (value.x.cmp(&0), value.y.cmp(&0)) {
+                    (Less, Equal) => Ok(Self::Left),
+                    (Equal, Less) => Ok(Self::Up),
+                    (Equal, Equal) => Err(format!("Cannot determine direction from null vector")),
+                    (Equal, Greater) => Ok(Self::Down),
+                    (Greater, Equal) => Ok(Self::Right),
+                    _ => Err(format!("Cannot determine non-diagonal direction from vector: {}", value))
+                }
+            }
+        })*
+    }
+}
+
+impl_from_ivec! {
+   I8Vec2,
+   I16Vec2,
+   IVec2,
+   I64Vec2,
+   ISizeVec2,
+}
+
 impl NonDiagonal {
     pub const fn directions() -> [IVec2; 4] {
         [IVec2::NEG_Y, IVec2::X, IVec2::Y, IVec2::NEG_X]
     }
+
     // Returns all other directions that are absent from passed dirs
     pub fn directions_not_in(dirs: &[IVec2]) -> impl Iterator<Item = IVec2> {
         let mut res = [IVec2::ZERO; 4];

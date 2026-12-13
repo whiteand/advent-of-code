@@ -11,6 +11,8 @@ pub mod immutable_lists;
 pub mod math;
 pub mod parse;
 pub mod reduces;
+mod save_to_png;
+pub use save_to_png::save_to_png;
 pub mod svg;
 
 pub use array_2d::Array2d;

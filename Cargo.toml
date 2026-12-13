@@ -158,6 +158,7 @@ members = [
     "y26/d09",
     "y26/d10",
     "y26/d11",
+    "y26/d12",
 ]
 
 [workspace.dependencies]
@@ -180,6 +181,7 @@ colored = "3.1.1"
 tracing-chrome = "0.7.2"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 strum = { version = "0.28", features = ["derive"] }
+png = "0.18.1"
 
 [profile.ci]
 inherits = "test"
